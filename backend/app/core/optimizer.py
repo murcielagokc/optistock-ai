@@ -2,9 +2,10 @@ import math
 from typing import List, Dict, Any
 
 try:
-    from ortools.linear_solver import pywraplp
+    from ortools.linear_solver import pywraplp  # type: ignore[import-not-found]
     HAS_ORTOOLS = True
 except ImportError:
+    pywraplp = None  # type: ignore[assignment]
     HAS_ORTOOLS = False
 
 def solve_procurement_milp(
@@ -16,12 +17,14 @@ def solve_procurement_milp(
     Resuelve el problema de optimización MILP para asignación de presupuesto (Sección 6 de la tesis)
     usando Google OR-Tools (o solver heurístico equivalente en caso de fallback).
     """
-    if HAS_ORTOOLS:
+    if HAS_ORTOOLS and pywraplp is not None:
         return _solve_with_ortools(products, forecasts, budget)
     else:
         return _solve_with_heuristic(products, forecasts, budget)
 
 def _solve_with_ortools(products: List[Dict[str, Any]], forecasts: Dict[int, Dict[str, Any]], budget: float) -> Dict[str, Any]:
+    if pywraplp is None:
+        return _solve_with_heuristic(products, forecasts, budget)
     solver = pywraplp.Solver.CreateSolver("SCIP")
     if not solver:
         # Fallback a GLOP/CBC
