@@ -1,0 +1,51 @@
+id,sku,name,category,selling_price,unit_cost,moq,max_storage_qty,current_stock,in_transit_stock,supplier_id
+1,SKU-0001,Arroz Superior 1kg,Abarrotes,24.0,19.11,24,350,29,0,1
+2,SKU-0002,Azúcar Rubia 1kg,Abarrotes,8.76,6.87,6,800,17,0,1
+3,SKU-0003,Aceite Vegetal 900ml,Abarrotes,5.41,4.15,6,350,60,0,1
+4,SKU-0004,Fideos Spaghetti 500g,Abarrotes,24.32,17.47,12,800,52,0,1
+5,SKU-0005,Harina de Trigo 1kg,Abarrotes,12.98,8.69,12,800,36,0,1
+6,SKU-0006,Avena en Hojuelas 500g,Abarrotes,12.98,9.96,24,200,20,0,1
+7,SKU-0007,Lentejas 500g,Abarrotes,16.09,12.01,24,500,17,0,1
+8,SKU-0008,Frijol Canario 500g,Abarrotes,26.76,19.26,48,200,50,0,1
+9,SKU-0009,Sal Yodada 1kg,Abarrotes,13.44,9.48,24,350,60,0,1
+10,SKU-0010,Conservas de Atún 170g,Abarrotes,6.62,4.64,24,200,29,0,1
+11,SKU-0011,Leche Evaporada 400g,Lácteos y Huevos,30.93,22.98,48,500,25,0,2
+12,SKU-0012,Leche Fresca UHT 1L,Lácteos y Huevos,15.79,12.14,24,200,53,0,2
+13,SKU-0013,Yogurt Fresa 1L,Lácteos y Huevos,23.87,17.18,12,350,44,0,2
+14,SKU-0014,Queso Fresco 500g,Lácteos y Huevos,16.07,10.47,12,500,18,0,2
+15,SKU-0015,Mantequilla con Sal 200g,Lácteos y Huevos,11.49,9.14,24,800,32,0,2
+16,SKU-0016,Huevos Pardos x15,Lácteos y Huevos,6.52,4.32,24,350,56,0,2
+17,SKU-0017,Leche Condensada 390g,Lácteos y Huevos,19.73,13.17,48,350,31,0,2
+18,SKU-0018,Crema de Leche 250ml,Lácteos y Huevos,8.76,6.03,24,800,52,0,2
+19,SKU-0019,Agua Mineral Sin Gas 2.5L,Bebidas,16.68,12.8,12,800,20,0,3
+20,SKU-0020,Gaseosa Cola 1.5L,Bebidas,27.55,18.48,12,350,58,0,3
+21,SKU-0021,Jugo de Néctar Durazno 1L,Bebidas,17.38,13.74,48,800,48,0,3
+22,SKU-0022,Cerveza Rubia 6x355ml,Bebidas,12.17,8.73,6,200,58,0,3
+23,SKU-0023,Té Filtrante Caja x25,Bebidas,31.49,21.65,24,200,33,0,3
+24,SKU-0024,Café Soluble 100g,Bebidas,17.76,13.0,24,350,47,0,3
+25,SKU-0025,Gaseosa Lima-Limón 1.5L,Bebidas,32.34,21.65,24,350,24,0,3
+26,SKU-0026,Agua con Gas 600ml,Bebidas,15.9,12.33,6,500,46,0,3
+27,SKU-0027,Detergente en Polvo 1kg,Limpieza y Hogar,5.09,3.36,24,350,18,0,4
+28,SKU-0028,Lavavajillas Líquido 500ml,Limpieza y Hogar,11.85,8.47,6,200,46,0,4
+29,SKU-0029,Lejía Tradicional 1L,Limpieza y Hogar,29.39,19.2,12,350,57,0,4
+30,SKU-0030,Limpiador Multiuso 900ml,Limpieza y Hogar,19.0,13.63,24,800,28,0,4
+31,SKU-0031,Papel Higiénico Doble Hoja x4,Limpieza y Hogar,32.83,22.54,12,500,40,0,4
+32,SKU-0032,Suavizante de Ropa 850ml,Limpieza y Hogar,34.85,24.48,48,800,22,0,4
+33,SKU-0033,Jabón de Ropa Barra 200g,Limpieza y Hogar,12.06,9.53,6,350,52,0,4
+34,SKU-0034,Bolsas de Basura x10,Limpieza y Hogar,11.22,8.86,6,350,19,0,4
+35,SKU-0035,Champú Anticaspa 400ml,Cuidado Personal,32.12,21.55,6,350,32,0,5
+36,SKU-0036,Jabón de Tocador x3,Cuidado Personal,24.9,19.12,12,800,30,0,5
+37,SKU-0037,Crema Dental Protección 75ml,Cuidado Personal,28.43,19.3,12,200,21,0,5
+38,SKU-0038,Desodorante Roll-on 50ml,Cuidado Personal,24.6,18.37,48,800,18,0,5
+39,SKU-0039,Cepillo Dental Suave,Cuidado Personal,25.04,16.34,6,200,40,0,5
+40,SKU-0040,Acondicionador 400ml,Cuidado Personal,26.71,18.16,6,350,27,0,5
+41,SKU-0041,Toallas Higiénicas x10,Cuidado Personal,10.3,7.55,48,350,32,0,5
+42,SKU-0042,Gel Antibacterial 250ml,Cuidado Personal,18.61,12.45,6,800,50,0,5
+43,SKU-0043,Galletas de Vainilla Pack x6,Snacks y Golosinas,7.49,5.26,6,200,30,0,6
+44,SKU-0044,Galletas Saladas Soda x6,Snacks y Golosinas,9.57,6.96,12,800,18,0,6
+45,SKU-0045,Papas Fritas Onduladas 150g,Snacks y Golosinas,9.52,7.61,48,500,44,0,6
+46,SKU-0046,Chocolate con Leche 80g,Snacks y Golosinas,13.2,9.18,48,350,27,0,6
+47,SKU-0047,Caramelos Surtidos 150g,Snacks y Golosinas,13.55,8.87,6,500,18,0,6
+48,SKU-0048,Barra de Cereal Integral 6x25g,Snacks y Golosinas,6.03,4.39,12,200,47,0,6
+49,SKU-0049,Wafer Relleno de Chocolate 120g,Snacks y Golosinas,6.94,5.36,6,350,40,0,6
+50,SKU-0050,Maní Tostado Salado 100g,Snacks y Golosinas,8.16,5.44,12,200,54,0,6

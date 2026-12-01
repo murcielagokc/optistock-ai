@@ -1,0 +1,7 @@
+id,name,lead_time_days,lead_time_variance
+1,Distribuidora Nacional de Abarrotes,3,0.5
+2,Lácteos y Derivados Andinos,2,0.3
+3,Embotelladora y Bebidas del Pacífico,4,0.8
+4,Industrias de Limpieza Global,5,1.0
+5,Cuidado & Bienestar S.A.C.,4,0.6
+6,Snacks & Confitería del Perú,3,0.4

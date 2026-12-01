@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Modelo Físico de Base de Datos - Tesis Aprovisionamiento Autónomo</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      margin: 0;
+      padding: 24px;
+      background-color: #f8fafc;
+      color: #1e293b;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    h1 {
+      margin: 0 0 8px 0;
+      font-size: 24px;
+      color: #0f172a;
+    }
+    p {
+      margin: 0;
+      color: #64748b;
+      font-size: 14px;
+    }
+    .diagram-container {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 32px;
+      box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+      display: flex;
+      justify-content: center;
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>Diagrama de Entidad-Relación Físico (Versión 1.1)</h1>
+    <p>Proyecto de Tesis UNMSM: Con Factores de Calendario y Persistencia de Backtesting</p>
+  </div>
+
+  <div class="diagram-container">
+    <pre class="mermaid">
+erDiagram
+    ORGANIZATIONS ||--o{ USER_PROFILES : "posee"
+    ORGANIZATIONS ||--o{ BUDGETS : "asigna"
+    SUPPLIERS ||--o{ PRODUCTS : "provee"
+    SUPPLIERS ||--o{ PURCHASE_ORDERS : "recibe"
+    PRODUCTS ||--o{ SALES_HISTORY : "registra_demanda"
+    BUDGETS ||--o{ PROCUREMENT_RUNS : "financia"
+    PROCUREMENT_RUNS ||--o{ PURCHASE_ORDERS : "genera"
+    PURCHASE_ORDERS ||--|{ PURCHASE_ORDER_ITEMS : "contiene"
+    PRODUCTS ||--o{ PURCHASE_ORDER_ITEMS : "es_ordenado_en"
+
+    ORGANIZATIONS {
+        int id PK
+        string name
+        numeric target_service_level
+        boolean autonomous_mode
+        timestamp created_at
+    }
+
+    USER_PROFILES {
+        int id PK
+        string user_id UK
+        int organization_id FK
+        string role
+        timestamp created_at
+    }
+
+    SUPPLIERS {
+        int id PK
+        string name
+        int lead_time_days
+        numeric lead_time_variance
+        timestamp created_at
+    }
+
+    PRODUCTS {
+        int id PK
+        string sku UK
+        string name
+        string category
+        numeric unit_cost
+        numeric selling_price
+        int current_stock
+        int in_transit_stock
+        int moq
+        int max_storage_qty
+        int supplier_id FK
+        timestamp created_at
+    }
+
+    SALES_HISTORY {
+        bigint id PK
+        int product_id FK
+        date sale_date
+        int quantity_sold
+        int closing_stock
+        boolean is_stockout
+        boolean is_holiday
+        boolean is_promotion
+    }
+
+    BUDGETS {
+        int id PK
+        int organization_id FK
+        date period_start
+        date period_end
+        numeric total_budget
+        numeric committed_budget
+        string status
+        timestamp created_at
+    }
+
+    PROCUREMENT_RUNS {
+        int id PK
+        int budget_id FK
+        string triggered_by
+        string model_version
+        string solver_status
+        numeric total_recommended_cost
+        int execution_time_ms
+        jsonb metrics_json
+        string status
+        timestamp created_at
+    }
+
+    PURCHASE_ORDERS {
+        int id PK
+        int run_id FK
+        int supplier_id FK
+        string order_code UK
+        string status
+        numeric total_amount
+        date expected_delivery_date
+        date actual_delivery_date
+        timestamp created_at
+    }
+
+    PURCHASE_ORDER_ITEMS {
+        int id PK
+        int order_id FK
+        int product_id FK
+        numeric predicted_demand
+        numeric safety_stock
+        int recommended_qty
+        int approved_qty
+        numeric unit_cost
+        numeric subtotal
+        string binding_constraint
+    }
+
+    BACKTEST_EXPERIMENTS {
+        int id PK
+        string experiment_code
+        date train_period_start
+        date train_period_end
+        date test_period_start
+        date test_period_end
+        string policy_type
+        numeric wmape_score
+        numeric rmse_score
+        numeric stockout_rate
+        numeric service_level_achieved
+        numeric budget_assigned
+        numeric total_budget_spent
+        jsonb parameters_json
+        text notes
+        timestamp created_at
+    }
+    </pre>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'default',
+      er: {
+        useMaxWidth: false
+      }
+    });
+  </script>
+</body>
+</html>
