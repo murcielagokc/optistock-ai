@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: optistock-ai-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
+    plan: free
+    healthCheckPath: /ping
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: KEEP_ALIVE_INTERVAL_SECONDS
+        value: "300"
+      # Opcional: si deseas usar PostgreSQL externo (ej. Render Postgres o Supabase/Neon),
+      # agrega DATABASE_URL desde el dashboard de Render. Si queda vacío, usa machnetesis.db automáticamente.

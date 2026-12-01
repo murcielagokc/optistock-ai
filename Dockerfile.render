@@ -1,0 +1,27 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# libgomp1 es obligatorio para LightGBM en Linux
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Instalar dependencias Python primero (mejor caché de capas en Render)
+COPY backend/requirements.txt ./backend/requirements.txt
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r ./backend/requirements.txt
+
+# Copiar código del backend (incluye los modelos entrenados .joblib) y la BD SQLite embebida
+COPY backend ./backend
+COPY database/machnetesis.db ./database/machnetesis.db
+
+ENV PYTHONPATH=/app/backend
+ENV PYTHONUNBUFFERED=1
+ENV ENVIRONMENT=production
+ENV PORT=10000
+
+EXPOSE 10000
+
+# 1 worker para mantenerse cómodo dentro de los 512 MB RAM del plan Free de Render
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000} --workers 1"]

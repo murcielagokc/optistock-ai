@@ -86,7 +86,7 @@ export interface BacktestExperiment {
   notes: string;
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/+$/, "");
 
 // 0. Obtener lista de rubros/empresas (Multi-Tenant)
 export async function getTenants(): Promise<Tenant[]> {

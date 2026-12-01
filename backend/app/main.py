@@ -1,4 +1,9 @@
+import os
 import time
+import asyncio
+import urllib.request
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 from typing import Dict, Any, List, Optional
@@ -22,22 +27,82 @@ from app.db import (
 from app.core.forecast import calculate_demand_forecast, _get_ml_model
 from app.core.optimizer import solve_procurement_milp
 
+KEEP_ALIVE_INTERVAL = int(os.environ.get("KEEP_ALIVE_INTERVAL_SECONDS", "300"))
+_LAST_PONG_AT: Optional[str] = None
+
+
+def _send_keep_alive_ping(target_url: str) -> int:
+    req = urllib.request.Request(
+        target_url,
+        headers={"User-Agent": "OptiStock-KeepAlive/1.0"},
+        method="GET",
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return resp.status
+
+
+async def _keep_alive_loop():
+    """Realiza un ping automático cada 5 minutos (300s) a /ping para mantener despierto el servicio en Render."""
+    global _LAST_PONG_AT
+    base_url = (os.environ.get("KEEP_ALIVE_URL") or os.environ.get("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
+    if not base_url:
+        print("ℹ️ Keep-alive automático en espera (sin RENDER_EXTERNAL_URL o KEEP_ALIVE_URL en local).")
+        return
+
+    ping_url = f"{base_url}/ping"
+    print(f"💓 Keep-alive activo: enviando ping a {ping_url} cada {KEEP_ALIVE_INTERVAL}s.")
+
+    while True:
+        await asyncio.sleep(KEEP_ALIVE_INTERVAL)
+        try:
+            status = await asyncio.to_thread(_send_keep_alive_ping, ping_url)
+            _LAST_PONG_AT = datetime.now(timezone.utc).isoformat()
+            print(f"💓 [KEEP-ALIVE] Pong recibido ({status}) desde {ping_url} a las {_LAST_PONG_AT}")
+        except asyncio.CancelledError:
+            break
+        except Exception as exc:
+            print(f"⚠️ [KEEP-ALIVE] Error en ping a {ping_url}: {exc}")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    task = asyncio.create_task(_keep_alive_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+
 app = FastAPI(
     title="OptiStock AI - Motor de Aprovisionamiento Autónomo",
     description="Microservicio de Predicción con LightGBM y Optimización Presupuestal MILP (UNMSM)",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
 )
 
-# Permitir CORS para desarrollo con Next.js en puerto 3000
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-from datetime import datetime
+# Permitir CORS para desarrollo local y despliegues en Vercel / dominios propios
+allowed_origins_env = os.environ.get("ALLOWED_ORIGINS", "").strip()
+if allowed_origins_env:
+    cors_origins = [o.strip() for o in allowed_origins_env.split(",") if o.strip()]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+else:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origin_regex=".*",
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 class ProcurementRunRequest(BaseModel):
     tenant_id: int = 1
@@ -53,7 +118,7 @@ class ProcurementRunRequest(BaseModel):
 class OrderStatusUpdate(BaseModel):
     status: str
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 def root():
     conn, engine = get_connection()
     conn.close()
@@ -61,12 +126,24 @@ def root():
         "project": "OptiStock AI - Motor de Aprovisionamiento Autónomo",
         "institution": "Universidad Nacional Mayor de San Marcos (UNMSM)",
         "database_engine": engine,
-        "database_target": "Fedora Server (192.168.1.7:5432)" if engine == "postgres" else "Local SQLite Fallback",
+        "database_target": "PostgreSQL Cloud/Remote" if engine == "postgres" else "Embedded SQLite (machnetesis.db)",
+        "keep_alive_interval_seconds": KEEP_ALIVE_INTERVAL,
+        "last_pong_at": _LAST_PONG_AT,
         "status": "Online",
         "docs_url": "/docs"
     }
 
-@app.get("/health")
+@app.api_route("/ping", methods=["GET", "HEAD"])
+def ping_pong():
+    """Endpoint ligero de Keep-Alive (Ping/Pong) para Render y monitores externos."""
+    return {
+        "status": "pong",
+        "service": "optistock-ai-backend",
+        "interval_seconds": KEEP_ALIVE_INTERVAL,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health_check():
     conn, engine = get_connection()
     conn.close()

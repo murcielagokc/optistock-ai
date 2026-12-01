@@ -19,7 +19,7 @@ except ImportError:
     HAS_PSYCOPG2 = False
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DEFAULT_SQLITE_PATH = os.path.join(BASE_DIR, "database", "machnetesis.db")
+DEFAULT_SQLITE_PATH = os.environ.get("SQLITE_PATH") or os.path.join(BASE_DIR, "database", "machnetesis.db")
 
 def serialize_row(row: Dict[str, Any]) -> Dict[str, Any]:
     """Convierte tipos no serializables de PostgreSQL (Decimal, date, datetime) a tipos nativos de Python/JSON."""
@@ -39,13 +39,15 @@ def get_connection():
     global _PG_OFFLINE_UNTIL
     now = time.time()
     db_url = os.environ.get("DATABASE_URL")
+    if db_url and db_url.startswith("postgres://"):
+        db_url = db_url.replace("postgres://", "postgresql://", 1)
     if db_url and db_url.startswith("postgresql") and HAS_PSYCOPG2:
         if now > _PG_OFFLINE_UNTIL:
             try:
-                conn = psycopg2.connect(db_url, cursor_factory=RealDictCursor, connect_timeout=1)
+                conn = psycopg2.connect(db_url, cursor_factory=RealDictCursor, connect_timeout=4)
                 return conn, "postgres"
             except Exception:
-                # Marcar como offline por 45 segundos para que la app responda en 100ms usando SQLite
+                # Marcar como offline por 45 segundos para que la app responda rápido usando SQLite
                 _PG_OFFLINE_UNTIL = now + 45.0
     conn = sqlite3.connect(DEFAULT_SQLITE_PATH)
     conn.row_factory = sqlite3.Row
