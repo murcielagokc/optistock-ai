@@ -67,14 +67,17 @@ async def _keep_alive_loop():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     task = asyncio.create_task(_keep_alive_loop())
+    warmup_task = asyncio.create_task(asyncio.to_thread(_get_ml_model))
     try:
         yield
     finally:
         task.cancel()
-        try:
-            await task
-        except asyncio.CancelledError:
-            pass
+        warmup_task.cancel()
+        for t in (task, warmup_task):
+            try:
+                await t
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(
@@ -230,15 +233,25 @@ def get_demand_curve(product_id: int = 1, start_date: str = "2015-01-01", days: 
         model_name = "LightGBM Global Regressor"
 
     points = []
+    feature_rows = []
+    parsed_meta = []
+
     for idx, r in enumerate(rows):
         dt = r["sale_date"] if engine == "postgres" else r[0]
         qty = r["quantity_sold"] if engine == "postgres" else r[1]
         is_hol = r["is_holiday"] if engine == "postgres" else r[2]
         is_prom = r["is_promotion"] if engine == "postgres" else r[3]
 
-        dow = dt.weekday() if hasattr(dt, "weekday") else 0
-        dom = dt.day if hasattr(dt, "day") else (idx + 1)
-        month = dt.month if hasattr(dt, "month") else 1
+        dt_obj = dt
+        if isinstance(dt, str):
+            try:
+                dt_obj = datetime.strptime(dt[:10], "%Y-%m-%d")
+            except Exception:
+                dt_obj = None
+
+        dow = dt_obj.weekday() if hasattr(dt_obj, "weekday") else (idx % 7)
+        dom = dt_obj.day if hasattr(dt_obj, "day") else (idx + 1)
+        month = dt_obj.month if hasattr(dt_obj, "month") else 1
 
         day_label = f"Día {idx + 1}"
         if is_hol:
@@ -246,7 +259,8 @@ def get_demand_curve(product_id: int = 1, start_date: str = "2015-01-01", days: 
         elif is_prom:
             day_label += " (Quincena)"
 
-        pred_val = float(qty)
+        parsed_meta.append((day_label, dt.isoformat() if hasattr(dt, "isoformat") else str(dt), int(qty)))
+
         if model:
             feat_dict = {
                 "product_id": product_id,
@@ -265,13 +279,20 @@ def get_demand_curve(product_id: int = 1, start_date: str = "2015-01-01", days: 
                 "rolling_mean_30": avg_sales,
                 "rolling_std_30": 4.5
             }
-            x_df = pd.DataFrame([feat_dict])[feature_cols]
-            pred_val = round(float(model.predict(x_df)[0]), 1)
+            feature_rows.append([float(feat_dict[col]) for col in feature_cols])
 
+    preds = None
+    if model and feature_rows:
+        X_np = np.array(feature_rows, dtype=np.float64)
+        booster = model.booster_ if hasattr(model, "booster_") else model
+        preds = booster.predict(X_np, num_threads=1) if hasattr(model, "booster_") else model.predict(X_np)
+
+    for idx, (day_label, dt_str, qty_int) in enumerate(parsed_meta):
+        pred_val = round(float(preds[idx]), 1) if preds is not None else float(qty_int)
         points.append({
             "day": day_label,
-            "date": dt.isoformat() if hasattr(dt, "isoformat") else str(dt),
-            "real": int(qty),
+            "date": dt_str,
+            "real": qty_int,
             "lgbm": max(0.0, pred_val),
             "rop": rop_baseline
         })

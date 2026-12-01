@@ -94,6 +94,7 @@ def _solve_with_ortools(products: List[Dict[str, Any]], forecasts: Dict[int, Dic
         objective.SetCoefficient(u_vars[pid], penalty)
     objective.SetMinimization()
 
+    solver.SetTimeLimit(5000)
     status = solver.Solve()
 
     is_optimal = status in (pywraplp.Solver.OPTIMAL, pywraplp.Solver.FEASIBLE)
