@@ -72,23 +72,23 @@ export default function OrdersView({
       {/* View Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold tracking-tight text-neutral-900">
-            Bandeja de Órdenes de Compra
+          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-neutral-900">
+            Historial y Bandeja de Órdenes
           </h2>
           <p className="text-xs text-neutral-500 mt-0.5">
-            Decisiones optimizadas por el solver MILP bajo restricción presupuestal (Modo Human-in-the-Loop)
+            Revisa, aprueba y da seguimiento al estado de tus pedidos por proveedor
           </p>
         </div>
 
         {/* Global actions */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {onOpenPlanner && (
             <button
               onClick={onOpenPlanner}
               className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>+ Planificar Periodo (Diciembre / Semana)</span>
+              <span>+ Nueva Orden</span>
             </button>
           )}
 
@@ -151,9 +151,9 @@ export default function OrdersView({
       </div>
 
       {/* Orders List Table */}
-      <div className="bg-white rounded-[24px] p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+      <div className="bg-white rounded-[24px] p-4 sm:p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
+        <div className="overflow-x-auto -mx-1 px-1">
+          <table className="w-full min-w-[680px] text-left text-xs">
             <thead>
               <tr className="border-b border-neutral-100 text-[11px] font-semibold text-neutral-400">
                 <th className="pb-3 px-3">Código OC</th>
@@ -296,7 +296,7 @@ export default function OrdersView({
       {/* Order Detail Modal / Slide-over */}
       {isDetailOpen && selectedOrder && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-[28px] max-w-2xl w-full p-6 shadow-2xl border border-neutral-200/80 space-y-5 animate-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-[24px] sm:rounded-[28px] max-w-2xl w-full p-4 sm:p-6 max-h-[90vh] overflow-y-auto shadow-2xl border border-neutral-200/80 space-y-5 animate-in zoom-in-95 duration-200">
             {/* Header */}
             <div className="flex items-start justify-between pb-3 border-b border-neutral-100">
               <div>

@@ -175,9 +175,9 @@ export default function SimulatorView({ tenantId = 1, tenantName }: SimulatorVie
       )}
 
       {/* Simulator Control Card + Live Results */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
         {/* Controls (5 cols) */}
-        <div className="lg:col-span-5 bg-white rounded-[24px] p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-6">
+        <div className="lg:col-span-5 min-w-0 bg-white rounded-[24px] p-4 sm:p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-6">
           <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
             <div className="flex items-center gap-2">
               <Sliders className="w-4 h-4 text-neutral-900" />
@@ -353,7 +353,7 @@ export default function SimulatorView({ tenantId = 1, tenantName }: SimulatorVie
           </div>
 
           {/* Orders Generated Table with Interactive Accordion */}
-          <div className="bg-white rounded-[24px] p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-4 relative">
+          <div className="bg-white rounded-[24px] p-4 sm:p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-4 relative overflow-x-auto">
             {isSimulating && (
               <div className="absolute inset-0 bg-white/70 backdrop-blur-[1px] flex items-center justify-center z-10 rounded-[24px] transition-all">
                 <div className="flex items-center gap-2 bg-neutral-900 text-white text-xs px-4 py-2 rounded-full shadow-lg font-semibold">

@@ -242,7 +242,7 @@ export default function AdminMLOpsView({
       </div>
 
       {/* Section 1: All Registered Businesses */}
-      <div className="bg-white rounded-[24px] p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-4">
+      <div className="bg-white rounded-[24px] p-4 sm:p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="font-bold text-base text-neutral-900">Negocios en la Plataforma</h3>
@@ -307,11 +307,11 @@ export default function AdminMLOpsView({
       </div>
 
       {/* Section 2: Train New Version + Quick Test Lab (2 columns) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
         {/* Left: Train New Model (7 cols) */}
         <form
           onSubmit={handleTrain}
-          className="lg:col-span-7 bg-white rounded-[24px] p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-4"
+          className="lg:col-span-7 min-w-0 bg-white rounded-[24px] p-4 sm:p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-4"
         >
           <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
             <div className="flex items-center gap-2">
@@ -446,7 +446,7 @@ export default function AdminMLOpsView({
         </form>
 
         {/* Right: Quick Backtest Sandbox (5 cols) */}
-        <div className="lg:col-span-5 bg-white rounded-[24px] p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col justify-between space-y-4">
+        <div className="lg:col-span-5 min-w-0 bg-white rounded-[24px] p-4 sm:p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col justify-between space-y-4">
           <div className="space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
               <div className="flex items-center gap-2">
@@ -552,7 +552,7 @@ export default function AdminMLOpsView({
       </div>
 
       {/* Section 3: Model Version Registry & Deploy Table */}
-      <div className="bg-white rounded-[24px] p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-4">
+      <div className="bg-white rounded-[24px] p-4 sm:p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="font-bold text-base text-neutral-900">Registro de Versiones & Despliegue a Producción</h3>
@@ -562,8 +562,8 @@ export default function AdminMLOpsView({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+        <div className="overflow-x-auto -mx-1 px-1">
+          <table className="w-full min-w-[680px] text-left border-collapse">
             <thead>
               <tr className="border-b border-neutral-100 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
                 <th className="py-3 px-3">Versión / Nombre</th>

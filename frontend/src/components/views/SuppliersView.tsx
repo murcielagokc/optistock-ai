@@ -53,7 +53,7 @@ export default function SuppliersView({ tenantId = 1 }: SuppliersViewProps) {
           return (
             <div
               key={sup.id}
-              className="bg-white rounded-[24px] p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col justify-between hover:border-neutral-400 transition-all group"
+              className="bg-white rounded-[24px] p-4 sm:p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col justify-between hover:border-neutral-400 transition-all group"
             >
               <div>
                 <div className="flex items-center justify-between mb-4">
@@ -117,7 +117,7 @@ export default function SuppliersView({ tenantId = 1 }: SuppliersViewProps) {
       {/* Supplier Products Modal */}
       {selectedSupplier && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-[28px] max-w-2xl w-full p-6 shadow-2xl border border-neutral-200/80 space-y-5 animate-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-[24px] sm:rounded-[28px] max-w-2xl w-full p-4 sm:p-6 max-h-[90vh] overflow-y-auto shadow-2xl border border-neutral-200/80 space-y-5 animate-in zoom-in-95 duration-200">
             {/* Header */}
             <div className="flex items-start justify-between pb-3 border-b border-neutral-100">
               <div>

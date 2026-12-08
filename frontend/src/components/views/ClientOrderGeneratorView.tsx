@@ -168,9 +168,9 @@ export default function ClientOrderGeneratorView({
       )}
 
       {/* Main 2-column Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
         {/* LEFT: Client Inputs (5 cols) */}
-        <div className="lg:col-span-5 bg-white rounded-[24px] p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-5">
+        <div className="lg:col-span-5 min-w-0 bg-white rounded-[24px] p-4 sm:p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-5">
           <div className="pb-3 border-b border-neutral-100">
             <h3 className="font-bold text-sm text-neutral-900">1. Datos de tu Compra de Hoy</h3>
             <p className="text-[11px] text-neutral-400">Ingresa el monto disponible y cuántos días deseas cubrir</p>
@@ -340,9 +340,9 @@ export default function ClientOrderGeneratorView({
         </div>
 
         {/* RIGHT: AI Proposal & Confirm Emit (7 cols) */}
-        <div className="lg:col-span-7 space-y-5">
+        <div className="lg:col-span-7 min-w-0 space-y-5">
           {!proposal ? (
-            <div className="bg-white rounded-[24px] p-10 border border-dashed border-neutral-300 flex flex-col items-center justify-center text-center min-h-[420px] space-y-3">
+            <div className="bg-white rounded-[24px] p-6 sm:p-10 border border-dashed border-neutral-300 flex flex-col items-center justify-center text-center min-h-[260px] lg:min-h-[420px] space-y-3">
               <div className="w-14 h-14 rounded-2xl bg-neutral-100 flex items-center justify-center">
                 <Package className="w-7 h-7 text-neutral-500" />
               </div>
@@ -388,7 +388,7 @@ export default function ClientOrderGeneratorView({
               </div>
 
               {/* Orders by Supplier Accordion */}
-              <div className="bg-white rounded-[24px] p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-4">
+              <div className="bg-white rounded-[24px] p-4 sm:p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-neutral-100">
                   <div>
                     <h3 className="font-bold text-sm text-neutral-900">
@@ -453,7 +453,7 @@ export default function ClientOrderGeneratorView({
 
                         {isOpen && sup.items && (
                           <div className="p-3 bg-white border-t border-neutral-100 overflow-x-auto">
-                            <table className="w-full text-left text-[11px]">
+                            <table className="w-full min-w-[540px] text-left text-[11px]">
                               <thead>
                                 <tr className="text-neutral-400 uppercase text-[9px] border-b border-neutral-100">
                                   <th className="py-1.5 px-2">SKU / Producto</th>

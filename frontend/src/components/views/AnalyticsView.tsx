@@ -204,7 +204,7 @@ export default function AnalyticsView({ tenantId = 1 }: AnalyticsViewProps) {
 
       {/* Tab 1: Demand curve comparison */}
       {activeTab === "forecast" && (
-        <div className="bg-white rounded-[24px] p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-4">
+        <div className="bg-white rounded-[24px] p-4 sm:p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h3 className="font-bold text-base text-neutral-900">
@@ -295,7 +295,7 @@ export default function AnalyticsView({ tenantId = 1 }: AnalyticsViewProps) {
 
       {/* Tab 2: Feature Importance */}
       {activeTab === "features" && (
-        <div className="bg-white rounded-[24px] p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-4">
+        <div className="bg-white rounded-[24px] p-4 sm:p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-4">
           <div>
             <h3 className="font-bold text-base text-neutral-900">
               Importancia de Variables (Feature Importance - Splits en Árboles)
@@ -334,7 +334,7 @@ export default function AnalyticsView({ tenantId = 1 }: AnalyticsViewProps) {
 
       {/* Tab 3: Backtest Experiments */}
       {activeTab === "backtest" && (
-        <div className="bg-white rounded-[24px] p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-4">
+        <div className="bg-white rounded-[24px] p-4 sm:p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] space-y-4">
           <div>
             <h3 className="font-bold text-base text-neutral-900">
               Bitácora Oficial de Experimentos (Design of Experiments - DoE)

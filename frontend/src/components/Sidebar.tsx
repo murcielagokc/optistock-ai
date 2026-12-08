@@ -15,6 +15,8 @@ import {
   Cpu,
   ClipboardPlus,
   History,
+  X,
+  PanelLeftClose,
 } from "lucide-react";
 
 export type NavTab =
@@ -37,6 +39,10 @@ interface SidebarProps {
   onOpenHelp?: () => void;
   onLogout?: () => void;
   currentUser?: { name: string; email: string; role: string; roleType?: "ADMIN" | "CLIENT" } | null;
+  isOpen?: boolean;
+  onCloseDesktop?: () => void;
+  isMobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
 export default function Sidebar({
@@ -49,115 +55,99 @@ export default function Sidebar({
   onOpenHelp,
   onLogout,
   currentUser,
+  isOpen = true,
+  onCloseDesktop,
+  isMobileOpen = false,
+  onCloseMobile,
 }: SidebarProps) {
   const isAdmin = currentUser?.roleType === "ADMIN";
 
   const adminNavItems: { id: NavTab; label: string; icon: React.ReactNode; badge?: number }[] = [
-    {
-      id: "admin_ml",
-      label: "Admin & MLOps",
-      icon: <Cpu className="w-4 h-4" />,
-    },
-    {
-      id: "dashboard",
-      label: "Dashboard Negocio",
-      icon: <LayoutDashboard className="w-4 h-4" />,
-    },
-    {
-      id: "analytics",
-      label: "Analítica & ML",
-      icon: <LineChart className="w-4 h-4" />,
-    },
-    {
-      id: "simulator",
-      label: "Simulador MILP",
-      icon: <Sliders className="w-4 h-4" />,
-    },
-    {
-      id: "orders",
-      label: "Órdenes de Compra",
-      icon: <ShoppingCart className="w-4 h-4" />,
-      badge: pendingOrdersCount,
-    },
-    {
-      id: "inventory",
-      label: "Inventario & SKUs",
-      icon: <Boxes className="w-4 h-4" />,
-    },
-    {
-      id: "suppliers",
-      label: "Proveedores",
-      icon: <Building2 className="w-4 h-4" />,
-    },
+    { id: "admin_ml", label: "Admin & MLOps", icon: <Cpu className="w-4 h-4" /> },
+    { id: "dashboard", label: "Dashboard Negocio", icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: "analytics", label: "Analítica & ML", icon: <LineChart className="w-4 h-4" /> },
+    { id: "simulator", label: "Simulador MILP", icon: <Sliders className="w-4 h-4" /> },
+    { id: "orders", label: "Órdenes de Compra", icon: <ShoppingCart className="w-4 h-4" />, badge: pendingOrdersCount },
+    { id: "inventory", label: "Inventario & SKUs", icon: <Boxes className="w-4 h-4" /> },
+    { id: "suppliers", label: "Proveedores", icon: <Building2 className="w-4 h-4" /> },
   ];
 
   const clientNavItems: { id: NavTab; label: string; icon: React.ReactNode; badge?: number }[] = [
-    {
-      id: "generate_order",
-      label: "Generar Orden",
-      icon: <ClipboardPlus className="w-4 h-4" />,
-    },
-    {
-      id: "orders",
-      label: "Historial de Órdenes",
-      icon: <History className="w-4 h-4" />,
-      badge: pendingOrdersCount,
-    },
-    {
-      id: "inventory",
-      label: "Mi Inventario",
-      icon: <Boxes className="w-4 h-4" />,
-    },
-    {
-      id: "suppliers",
-      label: "Mis Proveedores",
-      icon: <Building2 className="w-4 h-4" />,
-    },
+    { id: "generate_order", label: "Generar Orden", icon: <ClipboardPlus className="w-4 h-4" /> },
+    { id: "orders", label: "Historial de Órdenes", icon: <History className="w-4 h-4" />, badge: pendingOrdersCount },
+    { id: "inventory", label: "Mi Inventario", icon: <Boxes className="w-4 h-4" /> },
+    { id: "suppliers", label: "Mis Proveedores", icon: <Building2 className="w-4 h-4" /> },
   ];
 
   const navItems = isAdmin ? adminNavItems : clientNavItems;
 
-  return (
-    <aside className="w-64 flex flex-col justify-between p-6 h-screen sticky top-0 bg-[#ECEEF2] select-none border-r border-neutral-300/40 shrink-0">
+  const handleNavClick = (tab: NavTab) => {
+    setActiveTab(tab);
+    if (onCloseMobile) onCloseMobile();
+  };
+
+  const renderSidebarContent = (isDrawer: boolean) => (
+    <div className="flex flex-col justify-between h-full p-5 sm:p-6 overflow-y-auto">
       {/* Brand & Menu */}
       <div className="space-y-6">
-        <div
-          className="flex items-center justify-between px-2 cursor-pointer transition-transform hover:scale-[1.01]"
-          onClick={() => setActiveTab(isAdmin ? "admin_ml" : "generate_order")}
-        >
-          <div className="flex items-center gap-2">
-            <span className="font-extrabold text-2xl tracking-tight text-neutral-900">OptiStock</span>
+        <div className="flex items-center justify-between px-1">
+          <div
+            className="flex items-center gap-2 cursor-pointer"
+            onClick={() => handleNavClick(isAdmin ? "admin_ml" : "generate_order")}
+          >
+            <span className="font-extrabold text-xl sm:text-2xl tracking-tight text-neutral-900">OptiStock</span>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 tracking-wide uppercase">
               AI
             </span>
           </div>
-          <span
-            className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
-              isAdmin ? "bg-neutral-900 text-white" : "bg-white text-neutral-700 border border-neutral-300/60"
-            }`}
-          >
-            {isAdmin ? "ADMIN" : "CLIENTE"}
-          </span>
+
+          <div className="flex items-center gap-1.5">
+            <span
+              className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
+                isAdmin ? "bg-neutral-900 text-white" : "bg-white text-neutral-700 border border-neutral-300/60"
+              }`}
+            >
+              {isAdmin ? "ADMIN" : "CLIENTE"}
+            </span>
+            {isDrawer ? (
+              <button
+                onClick={onCloseMobile}
+                aria-label="Cerrar menú"
+                className="w-8 h-8 rounded-full bg-white hover:bg-neutral-200/70 flex items-center justify-center text-neutral-600 cursor-pointer border border-neutral-200/70"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            ) : (
+              onCloseDesktop && (
+                <button
+                  onClick={onCloseDesktop}
+                  title="Ocultar menú lateral"
+                  aria-label="Ocultar menú lateral"
+                  className="w-7 h-7 rounded-full hover:bg-white/80 flex items-center justify-center text-neutral-500 hover:text-neutral-900 cursor-pointer transition-colors"
+                >
+                  <PanelLeftClose className="w-4 h-4" />
+                </button>
+              )
+            )}
+          </div>
         </div>
 
-        {/* Role-specific Navigation */}
+        {/* Navigation Links */}
         <nav className="space-y-1.5">
           {navItems.map((item) => {
             const isActive = activeTab === item.id;
             return (
               <button
                 key={item.id}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => handleNavClick(item.id)}
                 className={`w-full flex items-center justify-between px-4 py-2.5 rounded-2xl font-semibold text-sm transition-all text-left cursor-pointer ${
                   isActive
                     ? "bg-white text-neutral-900 shadow-[0_2px_8px_rgba(0,0,0,0.04)] border border-neutral-200/50"
                     : "text-neutral-600 hover:text-neutral-900 hover:bg-white/50"
                 }`}
               >
-                <div className="flex items-center gap-3.5">
-                  <span className={isActive ? "text-neutral-900" : "text-neutral-400"}>
-                    {item.icon}
-                  </span>
+                <div className="flex items-center gap-3">
+                  <span className={isActive ? "text-neutral-900" : "text-neutral-400"}>{item.icon}</span>
                   <span>{item.label}</span>
                 </div>
                 {item.badge !== undefined && item.badge > 0 && (
@@ -175,10 +165,10 @@ export default function Sidebar({
         </nav>
       </div>
 
-      {/* Bottom CTA Card + Utility links */}
-      <div className="space-y-4">
-        <div className="bg-[#18181B] text-white rounded-[24px] p-5 shadow-lg relative overflow-hidden text-center">
-          <div className="space-y-1.5 relative z-10">
+      {/* Bottom CTA + Utility Links */}
+      <div className="space-y-4 pt-6">
+        <div className="bg-[#18181B] text-white rounded-[22px] p-4 sm:p-5 shadow-lg text-center">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-neutral-200">
               <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
               <span>{isAdmin ? "Control MLOps IA" : "Asistente de Compra"}</span>
@@ -195,6 +185,7 @@ export default function Sidebar({
                 } else {
                   setActiveTab("generate_order");
                 }
+                if (onCloseMobile) onCloseMobile();
               }}
               disabled={isProcessing}
               className="mt-2 w-full py-2 px-4 rounded-full bg-neutral-700 hover:bg-neutral-600 text-white font-bold text-xs shadow-sm transition-all active:scale-95 disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
@@ -213,33 +204,68 @@ export default function Sidebar({
           </div>
         </div>
 
-        {/* Bottom utility links */}
+        {/* Utility links */}
         <div className="space-y-0.5 pt-2 border-t border-neutral-300/40 text-xs">
           {isAdmin && (
             <button
-              onClick={onOpenSettings}
-              className="w-full flex items-center gap-3 px-3 py-1.5 rounded-xl text-neutral-500 hover:text-neutral-900 transition-colors text-left font-medium cursor-pointer"
+              onClick={() => {
+                if (onOpenSettings) onOpenSettings();
+                if (onCloseMobile) onCloseMobile();
+              }}
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-neutral-500 hover:text-neutral-900 transition-colors text-left font-medium cursor-pointer"
             >
               <Settings className="w-4 h-4 text-neutral-400" />
               <span>Configuración</span>
             </button>
           )}
           <button
-            onClick={onOpenHelp}
-            className="w-full flex items-center gap-3 px-3 py-1.5 rounded-xl text-neutral-500 hover:text-neutral-900 transition-colors text-left font-medium cursor-pointer"
+            onClick={() => {
+              if (onOpenHelp) onOpenHelp();
+              if (onCloseMobile) onCloseMobile();
+            }}
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-neutral-500 hover:text-neutral-900 transition-colors text-left font-medium cursor-pointer"
           >
             <HelpCircle className="w-4 h-4 text-neutral-400" />
             <span>Centro de Ayuda</span>
           </button>
           <button
-            onClick={onLogout}
-            className="w-full flex items-center gap-3 px-3 py-1.5 rounded-xl text-neutral-500 hover:text-rose-600 transition-colors text-left font-medium cursor-pointer"
+            onClick={() => {
+              if (onCloseMobile) onCloseMobile();
+              if (onLogout) onLogout();
+            }}
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-neutral-500 hover:text-rose-600 transition-colors text-left font-medium cursor-pointer"
           >
             <LogOut className="w-4 h-4 text-neutral-400" />
             <span>Cerrar Sesión</span>
           </button>
         </div>
       </div>
-    </aside>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop Collapsible Sidebar (lg+) */}
+      <aside
+        className={`hidden lg:block h-screen sticky top-0 bg-[#ECEEF2] select-none border-r border-neutral-300/40 shrink-0 transition-all duration-200 overflow-hidden ${
+          isOpen ? "w-64 opacity-100" : "w-0 opacity-0 border-r-0"
+        }`}
+      >
+        <div className="w-64 h-full">{renderSidebarContent(false)}</div>
+      </aside>
+
+      {/* Mobile & Tablet Slide-Over Hamburger Drawer (< lg) */}
+      {isMobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-black/40 backdrop-blur-[1px] animate-in fade-in duration-150"
+            onClick={onCloseMobile}
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-[#ECEEF2] shadow-2xl border-r border-neutral-300/50 animate-in slide-in-from-left duration-200">
+            {renderSidebarContent(true)}
+          </aside>
+        </div>
+      )}
+    </>
   );
 }

@@ -211,8 +211,18 @@ export default function DashboardPage() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isPlannerOpen, setIsPlannerOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const isAdmin = currentUser?.roleType === "ADMIN";
+
+  const handleToggleMenu = () => {
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setIsMobileMenuOpen((prev) => !prev);
+    } else {
+      setIsSidebarOpen((prev) => !prev);
+    }
+  };
 
   const handleLogin = (user: UserAccount) => {
     setCurrentUser(user);
@@ -390,8 +400,8 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen flex bg-[#ECEEF2]">
-      {/* 1. Left Sidebar (menú separado según rol ADMIN / CLIENT) */}
+    <div className="min-h-screen flex bg-[#ECEEF2] overflow-x-hidden">
+      {/* 1. Left Sidebar (menú hamburguesa colapsable en desktop y drawer en móvil) */}
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -402,10 +412,14 @@ export default function DashboardPage() {
         onOpenHelp={() => setIsHelpOpen(true)}
         onLogout={handleLogout}
         currentUser={currentUser}
+        isOpen={isSidebarOpen}
+        onCloseDesktop={() => setIsSidebarOpen(false)}
+        isMobileOpen={isMobileMenuOpen}
+        onCloseMobile={() => setIsMobileMenuOpen(false)}
       />
 
-      {/* 2. Main Content Canvas */}
-      <main className="flex-1 p-8 overflow-y-auto max-w-[1600px]">
+      {/* 2. Main Content Canvas (100% responsive en móvil, tablet y desktop) */}
+      <main className="flex-1 min-w-0 w-full p-4 sm:p-6 lg:p-8 overflow-y-auto max-w-[1600px] mx-auto">
         {/* Top Header */}
         <TopBar
           title={tabTitles[activeTab]}
@@ -420,6 +434,7 @@ export default function DashboardPage() {
           currentUser={currentUser}
           onLogout={handleLogout}
           isAdmin={isAdmin}
+          onToggleMenu={handleToggleMenu}
         />
 
         {/* Global Toast Alert Banner */}
