@@ -21,13 +21,22 @@ export default function InventoryView({ searchQuery = "", tenantId = 1 }: Invent
   useEffect(() => {
     setLoading(true);
     setSelectedCategory("TODAS");
+    setStockFilter("ALL");
+    setLocalSearch("");
     getProducts(tenantId).then((data) => {
       setProducts(data);
       setLoading(false);
     });
   }, [tenantId]);
 
-  const query = searchQuery || localSearch;
+  const normalizeText = (val: string) =>
+    val
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+
+  const normalizedQuery = normalizeText(localSearch || searchQuery);
 
   const categories = [
     "TODAS",
@@ -37,8 +46,11 @@ export default function InventoryView({ searchQuery = "", tenantId = 1 }: Invent
   const filteredProducts = products.filter((p) => {
     const matchesCat = selectedCategory === "TODAS" || p.category === selectedCategory;
     const matchesSearch =
-      p.name.toLowerCase().includes(query.toLowerCase()) ||
-      p.sku.toLowerCase().includes(query.toLowerCase());
+      !normalizedQuery ||
+      normalizeText(p.sku || "").includes(normalizedQuery) ||
+      normalizeText(p.name || "").includes(normalizedQuery) ||
+      normalizeText(p.category || "").includes(normalizedQuery) ||
+      normalizeText(p.supplier_name || "").includes(normalizedQuery);
 
     const isCritical = p.current_stock < 15;
     const isLow = p.current_stock >= 15 && p.current_stock <= 30;
@@ -75,23 +87,40 @@ export default function InventoryView({ searchQuery = "", tenantId = 1 }: Invent
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold tracking-tight text-neutral-900">
-            Inventario & Catálogo de SKUs (50 Productos)
+            Inventario & Catálogo de SKUs ({products.length} Productos)
           </h2>
           <p className="text-xs text-neutral-500 mt-0.5">
             Monitoreo en tiempo real de existencias físicas, puntos de reorden y parámetros de compra por SKU
           </p>
         </div>
 
-        {/* Search */}
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={localSearch}
-            onChange={(e) => setLocalSearch(e.target.value)}
-            placeholder="Buscar por SKU o descripción..."
-            className="pl-9 pr-4 py-2 bg-white rounded-full text-xs font-medium text-neutral-800 placeholder-neutral-400 shadow-xs border border-neutral-200/60 focus:outline-none focus:ring-2 focus:ring-neutral-400/20 w-64 transition-all"
-          />
+        {/* Buscador funcional de Inventario (SKU, producto, categoría o proveedor) */}
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={localSearch}
+              onChange={(e) => setLocalSearch(e.target.value)}
+              placeholder="Buscar SKU, producto o proveedor..."
+              className="pl-9 pr-8 py-2 bg-white rounded-full text-xs font-medium text-neutral-800 placeholder-neutral-400 shadow-[0_1px_3px_rgba(0,0,0,0.05)] border border-neutral-200/70 focus:outline-none focus:ring-2 focus:ring-neutral-400/25 w-64 sm:w-72 transition-all"
+            />
+            {localSearch && (
+              <button
+                type="button"
+                onClick={() => setLocalSearch("")}
+                aria-label="Limpiar búsqueda"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-800 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          {normalizedQuery && (
+            <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-neutral-900 text-white whitespace-nowrap">
+              {filteredProducts.length} {filteredProducts.length === 1 ? "resultado" : "resultados"}
+            </span>
+          )}
         </div>
       </div>
 
@@ -100,7 +129,7 @@ export default function InventoryView({ searchQuery = "", tenantId = 1 }: Invent
         <div className="bg-white rounded-2xl p-4 border border-neutral-200/60 shadow-xs">
           <span className="text-[11px] font-semibold text-neutral-400 block">Total Catálogo</span>
           <div className="text-xl font-bold text-neutral-900 mt-0.5">{products.length} SKUs</div>
-          <span className="text-[10px] text-neutral-500">6 categorías retail</span>
+          <span className="text-[10px] text-neutral-500">{Math.max(0, categories.length - 1)} categorías activas</span>
         </div>
 
         <div className="bg-white rounded-2xl p-4 border border-neutral-200/60 shadow-xs cursor-pointer hover:border-rose-300 transition-colors" onClick={() => setStockFilter("CRITICAL")}>

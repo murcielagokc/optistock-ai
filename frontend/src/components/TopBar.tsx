@@ -240,28 +240,8 @@ export default function TopBar({
         )}
       </div>
 
-      {/* Right Controls matching mockup */}
+      {/* Right Controls */}
       <div className="flex flex-wrap items-center gap-3">
-        {/* Search Bar matching mockup */}
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Buscar SKU, orden o proveedor..."
-            className="pl-9 pr-4 py-2 bg-white rounded-full text-xs font-medium text-neutral-800 placeholder-neutral-400 shadow-[0_1px_3px_rgba(0,0,0,0.05)] border border-neutral-200/50 focus:outline-none focus:ring-2 focus:ring-neutral-400/20 w-48 sm:w-56 transition-all"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => onSearchChange("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700"
-            >
-              <X className="w-3 h-3" />
-            </button>
-          )}
-        </div>
-
         {/* Time Selector Pills: Día, Semana, Mes, Año */}
         <div className="flex items-center bg-white p-1 rounded-full shadow-[0_1px_3px_rgba(0,0,0,0.05)] border border-neutral-200/50">
           {(["Día", "Semana", "Mes", "Año"] as const).map((p) => {
@@ -353,32 +333,6 @@ export default function TopBar({
               </div>
             </div>
           )}
-        </div>
-
-        {/* User Profile Avatar with Name & Quick Logout */}
-        <div
-          title={`${currentUser?.name || "Administrador"} (${currentUser?.role || "Jefe de Compras"}) - Clic para cerrar sesión`}
-          onClick={onLogout}
-          className="flex items-center gap-2 pl-1 pr-2.5 py-1 bg-white hover:bg-neutral-100 rounded-full border border-neutral-200/60 shadow-xs cursor-pointer select-none transition-all group"
-        >
-          <div className="w-7 h-7 rounded-full bg-neutral-900 flex items-center justify-center text-white text-[11px] font-bold">
-            {currentUser?.name
-              ? currentUser.name
-                  .split(" ")
-                  .slice(0, 2)
-                  .map((w) => w[0])
-                  .join("")
-                  .toUpperCase()
-              : "M"}
-          </div>
-          <div className="hidden lg:flex flex-col text-left">
-            <span className="text-[11px] font-bold text-neutral-800 leading-tight group-hover:text-neutral-950">
-              {currentUser?.name?.split(" ")[0] || "Admin"}
-            </span>
-            <span className="text-[9px] text-neutral-400 leading-tight">
-              {currentUser?.role?.split(" ")[0] || "Gestor"}
-            </span>
-          </div>
         </div>
       </div>
     </header>
