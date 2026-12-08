@@ -24,8 +24,16 @@ from app.db import (
     save_procurement_run,
     get_connection
 )
-from app.core.forecast import calculate_demand_forecast, _get_ml_model
+from app.core.forecast import calculate_demand_forecast, _get_ml_model, get_active_model_info
 from app.core.optimizer import solve_procurement_milp
+from app.ml.registry import (
+    list_model_versions,
+    train_new_model_version,
+    deploy_model_version,
+    evaluate_model_version,
+    get_admin_overview,
+    sync_active_model_from_registry,
+)
 
 KEEP_ALIVE_INTERVAL = int(os.environ.get("KEEP_ALIVE_INTERVAL_SECONDS", "300"))
 _LAST_PONG_AT: Optional[str] = None
@@ -67,7 +75,7 @@ async def _keep_alive_loop():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     task = asyncio.create_task(_keep_alive_loop())
-    warmup_task = asyncio.create_task(asyncio.to_thread(_get_ml_model))
+    warmup_task = asyncio.create_task(asyncio.to_thread(sync_active_model_from_registry))
     try:
         yield
     finally:
@@ -120,6 +128,22 @@ class ProcurementRunRequest(BaseModel):
 
 class OrderStatusUpdate(BaseModel):
     status: str
+
+class TrainModelRequest(BaseModel):
+    name: Optional[str] = None
+    scope: str = "ALL"
+    architecture: str = "HIERARCHICAL_MULTI_LEVEL"
+    n_estimators: int = 160
+    learning_rate: float = 0.05
+    num_leaves: int = 24
+    max_depth: int = 6
+    notes: Optional[str] = None
+    auto_deploy: bool = False
+
+class TestModelRequest(BaseModel):
+    version_id: int
+    tenant_id: int = 1
+    eval_days: int = 60
 
 @app.api_route("/", methods=["GET", "HEAD"])
 def root():
@@ -360,12 +384,13 @@ def trigger_procurement_run(req: ProcurementRunRequest):
         orders_by_supplier[sup_id].append(item)
 
     # Persistir corrida y órdenes en la base de datos solo si no es simulación pura
+    active_model_ver = get_active_model_info().get("version_tag", "v2.0-hierarchical")
     run_id = None
     if not req.simulate_only:
         run_data = {
             "budget_id": req.budget_id,
             "triggered_by": req.triggered_by,
-            "model_version": "DemandForecast-v1.0",
+            "model_version": active_model_ver,
             "solver_status": optimization_result["status"],
             "total_recommended_cost": optimization_result["total_cost"],
             "execution_time_ms": elapsed_ms
@@ -395,6 +420,7 @@ def trigger_procurement_run(req: ProcurementRunRequest):
     return {
         "run_id": run_id,
         "is_simulation": req.simulate_only,
+        "model_version": active_model_ver,
         "execution_time_ms": elapsed_ms,
         "budget_assigned": budget_amount,
         "total_cost": optimization_result["total_cost"],
@@ -406,3 +432,66 @@ def trigger_procurement_run(req: ProcurementRunRequest):
         "orders_summary": orders_summary,
         "detailed_recommendations": optimization_result["items"]
     }
+
+
+# =====================================================================
+# 8. ENDPOINTS DE ADMINISTRADOR & MLOPS (ENTRENAMIENTO, PRUEBA Y DEPLOY)
+# =====================================================================
+
+@app.get("/api/admin/overview")
+def admin_overview():
+    """Vista consolidada de todos los negocios y estado del modelo desplegado (Solo Admin)."""
+    return get_admin_overview()
+
+
+@app.get("/api/ml/versions")
+def ml_list_versions():
+    """Lista todas las versiones entrenadas del algoritmo y cuál está activa en producción."""
+    versions = list_model_versions()
+    return {
+        "total": len(versions),
+        "active_ram": get_active_model_info(),
+        "versions": versions,
+    }
+
+
+@app.post("/api/ml/train")
+def ml_train_version(req: TrainModelRequest):
+    """Entrena una nueva versión de LightGBM en vivo con división temporal 80/20 y la registra."""
+    try:
+        res = train_new_model_version(
+            name=req.name,
+            scope=req.scope,
+            architecture=req.architecture,
+            n_estimators=req.n_estimators,
+            learning_rate=req.learning_rate,
+            num_leaves=req.num_leaves,
+            max_depth=req.max_depth,
+            notes=req.notes,
+            auto_deploy=req.auto_deploy,
+        )
+        return res
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/ml/test")
+def ml_test_version(req: TestModelRequest):
+    """Ejecuta una prueba de evaluación (backtest) de una versión del algoritmo sobre un negocio específico."""
+    try:
+        return evaluate_model_version(
+            version_id=req.version_id,
+            tenant_id=req.tenant_id,
+            eval_days=req.eval_days,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/ml/deploy/{version_id}")
+def ml_deploy_version(version_id: int):
+    """Despliega en caliente (hot-swap en RAM) una nueva versión del algoritmo para todas las predicciones."""
+    try:
+        return deploy_model_version(version_id)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))

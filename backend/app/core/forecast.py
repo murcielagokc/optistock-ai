@@ -15,7 +15,40 @@ except ImportError:
 
 # Caché del modelo en memoria (Warm Memory Cache) con lock anti-doble carga
 _CACHED_MODEL_DATA = None
+_ACTIVE_MODEL_VERSION = "v2.0-hierarchical"
+_ACTIVE_ARTIFACT_NAME = "lgbm_hierarchical_bundle.joblib"
 _MODEL_LOAD_LOCK = threading.Lock()
+
+
+def get_active_model_info() -> Dict[str, Any]:
+    """Devuelve información de la versión del algoritmo actualmente desplegada en RAM."""
+    return {
+        "version_tag": _ACTIVE_MODEL_VERSION,
+        "artifact_filename": _ACTIVE_ARTIFACT_NAME,
+        "loaded_in_ram": _CACHED_MODEL_DATA is not None,
+        "is_hierarchical": bool(_CACHED_MODEL_DATA.get("is_hierarchical", False)) if _CACHED_MODEL_DATA else False,
+    }
+
+
+def set_active_ml_model(artifact_path: str, version_tag: str) -> Dict[str, Any]:
+    """Hot-swap del artefacto de Machine Learning en memoria RAM sin reiniciar el servidor."""
+    global _CACHED_MODEL_DATA, _ACTIVE_MODEL_VERSION, _ACTIVE_ARTIFACT_NAME
+    if not HAS_JOBLIB:
+        raise RuntimeError("joblib no está instalado en el entorno.")
+    if not os.path.exists(artifact_path):
+        raise FileNotFoundError(f"Artefacto no encontrado: {artifact_path}")
+
+    with _MODEL_LOAD_LOCK:
+        loaded = joblib.load(artifact_path)
+        if "sku_models" in loaded or "category_models" in loaded:
+            loaded["is_hierarchical"] = True
+        else:
+            loaded["is_hierarchical"] = False
+        _CACHED_MODEL_DATA = loaded
+        _ACTIVE_MODEL_VERSION = version_tag
+        _ACTIVE_ARTIFACT_NAME = os.path.basename(artifact_path)
+        print(f"🚀 Hot-Deploy MLOps completado: versión activa '{version_tag}' ({_ACTIVE_ARTIFACT_NAME}) en RAM.")
+        return get_active_model_info()
 
 def _get_ml_model():
     """

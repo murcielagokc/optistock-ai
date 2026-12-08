@@ -333,7 +333,142 @@ export async function getBacktestExperiments(): Promise<BacktestExperiment[]> {
       stockout_rate_baseline: 16.2,
       stockout_rate_model: 3.8,
       status: "COMPLETADO",
-      notes: "Línea base entrenada en servidor Fedora. Mitigación de quiebre de stock del 76.5% vs ROP tradicional.",
+      notes: "Línea base entrenada con 15 variables predictivas.",
     },
   ];
+}
+
+// =========================================================================
+// 8. APIs DE ADMINISTRADOR & MLOPS (GESTIÓN DE NEGOCIOS, ENTRENAMIENTO Y DEPLOY)
+// =========================================================================
+
+export interface MLModelVersion {
+  id: number;
+  version_tag: string;
+  name: string;
+  architecture: string;
+  scope: string;
+  artifact_filename: string;
+  wmape: number;
+  rmse: number;
+  mae: number;
+  train_samples: number;
+  test_samples: number;
+  params?: Record<string, any>;
+  status: "DEPLOYED" | "READY" | "ARCHIVED";
+  created_at?: string;
+  deployed_at?: string | null;
+  notes?: string;
+  artifact_exists?: boolean;
+  artifact_size_mb?: number;
+}
+
+export interface AdminBusinessSummary extends Tenant {
+  products_count: number;
+  critical_stock_count: number;
+  suppliers_count: number;
+  sales_records_count: number;
+  orders_count: number;
+  orders_total_amount: number;
+}
+
+export interface AdminOverview {
+  businesses: AdminBusinessSummary[];
+  total_businesses: number;
+  total_skus: number;
+  total_sales_records: number;
+  active_model: any;
+  ram_info: {
+    version_tag: string;
+    artifact_filename: string;
+    loaded_in_ram: boolean;
+    is_hierarchical: boolean;
+  };
+  total_model_versions: number;
+}
+
+export interface ModelTestResult {
+  version_id: number;
+  version_tag: string;
+  tenant_id: number;
+  eval_days: number;
+  samples_evaluated: number;
+  wmape: number;
+  rmse: number;
+  mae: number;
+  baseline_rop_wmape: number;
+  improvement_vs_rop_pct: number;
+  inference_ms: number;
+  total_eval_ms: number;
+}
+
+export async function getAdminOverview(): Promise<AdminOverview | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/overview`, { cache: "no-store" });
+    if (res.ok) return await res.json();
+  } catch (e) {
+    console.warn("Error cargando admin overview:", e);
+  }
+  return null;
+}
+
+export async function getMLVersions(): Promise<{ versions: MLModelVersion[]; active_ram: any } | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/ml/versions`, { cache: "no-store" });
+    if (res.ok) return await res.json();
+  } catch (e) {
+    console.warn("Error cargando versiones ML:", e);
+  }
+  return null;
+}
+
+export async function trainMLModel(payload: {
+  name?: string;
+  scope: string;
+  architecture: string;
+  n_estimators: number;
+  learning_rate: number;
+  num_leaves: number;
+  max_depth: number;
+  notes?: string;
+  auto_deploy?: boolean;
+}) {
+  const res = await fetch(`${API_BASE_URL}/api/ml/train`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.detail || "Error al entrenar el modelo");
+  }
+  return data;
+}
+
+export async function testMLModel(versionId: number, tenantId: number, evalDays: number = 60): Promise<ModelTestResult> {
+  const res = await fetch(`${API_BASE_URL}/api/ml/test`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      version_id: versionId,
+      tenant_id: tenantId,
+      eval_days: evalDays,
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.detail || "Error al evaluar el modelo");
+  }
+  return data;
+}
+
+export async function deployMLModel(versionId: number) {
+  const res = await fetch(`${API_BASE_URL}/api/ml/deploy/${versionId}`, {
+    method: "POST",
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.detail || "Error al desplegar versión");
+  }
+  return data;
 }

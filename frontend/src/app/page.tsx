@@ -14,7 +14,9 @@ import InventoryView from "@/components/views/InventoryView";
 import AnalyticsView from "@/components/views/AnalyticsView";
 import SuppliersView from "@/components/views/SuppliersView";
 import SimulatorView from "@/components/views/SimulatorView";
-import LoginView, { UserAccount, DEMO_ACCOUNTS } from "@/components/LoginView";
+import AdminMLOpsView from "@/components/views/AdminMLOpsView";
+import ClientOrderGeneratorView from "@/components/views/ClientOrderGeneratorView";
+import LoginView, { UserAccount } from "@/components/LoginView";
 
 // Modals
 import SettingsModal from "@/components/SettingsModal";
@@ -195,9 +197,9 @@ const initialPurchaseOrders: PurchaseOrder[] = [
 ];
 
 export default function DashboardPage() {
+  // Siempre iniciar en pantalla de Login (sin auto-login)
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
-  const [authChecked, setAuthChecked] = useState(false);
-  const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
+  const [activeTab, setActiveTab] = useState<NavTab>("generate_order");
   const [orders, setOrders] = useState<PurchaseOrder[]>(initialPurchaseOrders);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [currentTenantId, setCurrentTenantId] = useState<number>(1);
@@ -210,38 +212,25 @@ export default function DashboardPage() {
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isPlannerOpen, setIsPlannerOpen] = useState(false);
 
-  // Cargar usuario autenticado en localStorage o inicializar
-  React.useEffect(() => {
-    const saved = typeof window !== "undefined" ? localStorage.getItem("optistock_user") : null;
-    if (saved) {
-      try {
-        const parsed: UserAccount = JSON.parse(saved);
-        setCurrentUser(parsed);
-        setCurrentTenantId(parsed.tenantId || 1);
-      } catch (e) {
-        setCurrentUser(DEMO_ACCOUNTS[0]);
-      }
-    } else {
-      setCurrentUser(DEMO_ACCOUNTS[0]);
-    }
-    setAuthChecked(true);
-  }, []);
+  const isAdmin = currentUser?.roleType === "ADMIN";
 
   const handleLogin = (user: UserAccount) => {
     setCurrentUser(user);
-    setCurrentTenantId(user.tenantId);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("optistock_user", JSON.stringify(user));
-    }
-    setSuccessNotice(`¡Bienvenido, ${user.name}! Sesión iniciada en "${user.tenantName}".`);
-    setTimeout(() => setSuccessNotice(null), 4000);
+    setCurrentTenantId(user.tenantId || 1);
+    setActiveTab(user.roleType === "ADMIN" ? "admin_ml" : "generate_order");
+    setSearchQuery("");
+    setSuccessNotice(
+      user.roleType === "ADMIN"
+        ? `Sesión iniciada como ${user.name}. Acceso completo a todos los negocios y control MLOps.`
+        : `¡Bienvenido, ${user.name}! Sesión iniciada en "${user.tenantName}".`
+    );
+    setTimeout(() => setSuccessNotice(null), 4500);
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("optistock_user");
-    }
+    setSearchQuery("");
+    setSuccessNotice(null);
   };
 
   // Cargar lista de rubros/tenants al iniciar
@@ -255,36 +244,34 @@ export default function DashboardPage() {
     });
   }, []);
 
-  // Cargar órdenes reales según el tenant activo
+  // Recargar órdenes reales del negocio activo
+  const refreshOrders = React.useCallback(async (tid: number) => {
+    const dbOrders = await getPurchaseOrders(tid);
+    if (dbOrders && dbOrders.length > 0) {
+      setOrders(dbOrders);
+    } else {
+      setOrders(tid === 1 ? initialPurchaseOrders : []);
+    }
+  }, []);
+
   React.useEffect(() => {
-    getPurchaseOrders(currentTenantId).then((dbOrders) => {
-      if (dbOrders && dbOrders.length > 0) {
-        setOrders(dbOrders);
-      } else {
-        setOrders(currentTenantId === 1 ? initialPurchaseOrders : []);
-      }
-    });
+    if (!currentUser) return;
+    refreshOrders(currentTenantId);
     if (tenants.length > 0) {
       const active = tenants.find((t) => t.id === currentTenantId) || tenants[0];
       setCurrentTenant(active);
     }
-  }, [currentTenantId, tenants]);
+  }, [currentUser, currentTenantId, tenants, refreshOrders]);
 
-  // Manejar cambio de rubro / cuenta de negocio
+  // Cambio de negocio (permitido únicamente para cuentas ADMIN)
   const handleTenantChange = (newTenantId: number) => {
+    if (!isAdmin) return;
     setCurrentTenantId(newTenantId);
     const tenantObj = tenants.find((t) => t.id === newTenantId);
     if (tenantObj) {
       setCurrentTenant(tenantObj);
-      const matchingAccount = DEMO_ACCOUNTS.find((a) => a.tenantId === newTenantId);
-      if (matchingAccount) {
-        setCurrentUser(matchingAccount);
-        if (typeof window !== "undefined") {
-          localStorage.setItem("optistock_user", JSON.stringify(matchingAccount));
-        }
-      }
-      setSuccessNotice(`Rubro activo cambiado a "${tenantObj.name}" (${tenantObj.industry}). Catálogo y órdenes cargadas.`);
-      setTimeout(() => setSuccessNotice(null), 4500);
+      setSuccessNotice(`Negocio seleccionado en vista Admin: "${tenantObj.name}" (${tenantObj.industry}).`);
+      setTimeout(() => setSuccessNotice(null), 4000);
     }
   };
 
@@ -376,13 +363,15 @@ export default function DashboardPage() {
     }, 7000);
   };
 
-  // Título dinámico
+  // Título dinámico por vista y rol
   const tabTitles: Record<NavTab, string> = {
-    dashboard: "Dashboard",
-    orders: "Órdenes de Compra",
-    inventory: "Inventario & SKUs",
-    analytics: "Analítica & Pronóstico",
-    suppliers: "Proveedores Homologados",
+    admin_ml: "Panel Admin & MLOps",
+    generate_order: "Generar Orden de Compra",
+    dashboard: "Dashboard del Negocio",
+    orders: isAdmin ? "Órdenes de Compra" : "Historial de Órdenes",
+    inventory: isAdmin ? "Inventario & SKUs" : "Mi Inventario",
+    analytics: "Analítica & Pronóstico ML",
+    suppliers: isAdmin ? "Proveedores Homologados" : "Mis Proveedores",
     simulator: "Simulador Presupuestal MILP",
   };
 
@@ -395,14 +384,14 @@ export default function DashboardPage() {
   const tenantStockoutRate = currentTenantId === 2 ? 3.5 : currentTenantId === 3 ? 5.9 : 3.8;
   const tenantServiceLevel = currentTenantId === 2 ? 97.4 : currentTenantId === 3 ? 95.8 : 96.8;
 
-  // Si no está autenticado, mostrar pantalla de Login con estética SaaS
-  if (authChecked && !currentUser) {
+  // Siempre iniciar en la pantalla de Login si no hay sesión activa
+  if (!currentUser) {
     return <LoginView onLogin={handleLogin} />;
   }
 
   return (
     <div className="min-h-screen flex bg-[#ECEEF2]">
-      {/* 1. Left Sidebar */}
+      {/* 1. Left Sidebar (menú separado según rol ADMIN / CLIENT) */}
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -430,6 +419,7 @@ export default function DashboardPage() {
           onTenantChange={handleTenantChange}
           currentUser={currentUser}
           onLogout={handleLogout}
+          isAdmin={isAdmin}
         />
 
         {/* Global Toast Alert Banner */}
@@ -448,10 +438,41 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Tab 1: Dashboard (Matching original mockup exactly) */}
-        {activeTab === "dashboard" && (
+        {/* Vista Exclusiva ADMIN: Panel MLOps, Negocios, Entrenamiento y Despliegue */}
+        {activeTab === "admin_ml" && isAdmin && (
+          <div className="animate-in fade-in duration-200">
+            <AdminMLOpsView
+              onInspectBusiness={(tid) => {
+                setCurrentTenantId(tid);
+                setActiveTab("dashboard");
+              }}
+              onModelDeployed={(versionTag) => {
+                setSuccessNotice(`Nueva versión del algoritmo "${versionTag}" activa en producción.`);
+                setTimeout(() => setSuccessNotice(null), 5000);
+              }}
+            />
+          </div>
+        )}
+
+        {/* Vista Principal CLIENTE: Generar Orden por Presupuesto y Periodo */}
+        {activeTab === "generate_order" && (
+          <div className="animate-in fade-in duration-200">
+            <ClientOrderGeneratorView
+              tenantId={currentTenantId}
+              tenantName={currentTenant?.name || currentUser.tenantName}
+              defaultBudget={tenantTotalBudget}
+              recentOrders={orders}
+              onOrderCreated={async () => {
+                await refreshOrders(currentTenantId);
+              }}
+              onNavigateToHistory={() => setActiveTab("orders")}
+            />
+          </div>
+        )}
+
+        {/* Tab Dashboard (Admin) */}
+        {activeTab === "dashboard" && isAdmin && (
           <div className="space-y-7 animate-in fade-in duration-200">
-            {/* 4 KPI Cards */}
             <KpiCards
               budgetSpent={tenantBudgetSpent}
               totalBudget={tenantTotalBudget}
@@ -462,7 +483,6 @@ export default function DashboardPage() {
               period={period}
             />
 
-            {/* Middle Section: Bar Chart (8 cols) + Calendar/Progress (4 cols) */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               <div className="lg:col-span-8">
                 <DemandChart
@@ -475,20 +495,20 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Bottom Section: Purchase Orders Table matching Course Purchases mockup */}
             <PurchaseOrdersTable
               orders={orders}
               onApproveOrder={handleApproveOrder}
               onNavigateToOrders={() => setActiveTab("orders")}
               onRefresh={() => {
-                setSuccessNotice("Órdenes sincronizadas con la base de datos PostgreSQL.");
+                refreshOrders(currentTenantId);
+                setSuccessNotice("Órdenes sincronizadas con el servidor.");
                 setTimeout(() => setSuccessNotice(null), 3000);
               }}
             />
           </div>
         )}
 
-        {/* Tab 2: Órdenes de Compra */}
+        {/* Historial de Órdenes (Cliente y Admin) */}
         {activeTab === "orders" && (
           <div className="animate-in fade-in duration-200">
             <OrdersView
@@ -497,35 +517,35 @@ export default function DashboardPage() {
               onEmitOrder={handleEmitOrder}
               onReceiveOrder={handleReceiveOrder}
               onApproveAll={handleApproveAll}
-              onOpenPlanner={() => setIsPlannerOpen(true)}
+              onOpenPlanner={() => (isAdmin ? setIsPlannerOpen(true) : setActiveTab("generate_order"))}
               searchQuery={searchQuery}
             />
           </div>
         )}
 
-        {/* Tab 3: Inventario & SKUs */}
+        {/* Inventario & SKUs (Cliente y Admin) */}
         {activeTab === "inventory" && (
           <div className="animate-in fade-in duration-200">
             <InventoryView searchQuery={searchQuery} tenantId={currentTenantId} />
           </div>
         )}
 
-        {/* Tab 4: Analítica & Pronóstico IA */}
-        {activeTab === "analytics" && (
+        {/* Analítica & Pronóstico IA (Solo Admin) */}
+        {activeTab === "analytics" && isAdmin && (
           <div className="animate-in fade-in duration-200">
             <AnalyticsView tenantId={currentTenantId} />
           </div>
         )}
 
-        {/* Tab 5: Proveedores */}
+        {/* Proveedores (Cliente y Admin) */}
         {activeTab === "suppliers" && (
           <div className="animate-in fade-in duration-200">
             <SuppliersView tenantId={currentTenantId} />
           </div>
         )}
 
-        {/* Tab 6: Simulador MILP */}
-        {activeTab === "simulator" && (
+        {/* Simulador MILP (Solo Admin) */}
+        {activeTab === "simulator" && isAdmin && (
           <div className="animate-in fade-in duration-200">
             <SimulatorView tenantId={currentTenantId} tenantName={currentTenant?.name} />
           </div>

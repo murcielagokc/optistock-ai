@@ -14,8 +14,9 @@ interface TopBarProps {
   tenants?: Tenant[];
   currentTenantId?: number;
   onTenantChange?: (tenantId: number) => void;
-  currentUser?: { name: string; email: string; role: string } | null;
+  currentUser?: { name: string; email: string; role: string; roleType?: "ADMIN" | "CLIENT" } | null;
   onLogout?: () => void;
+  isAdmin?: boolean;
 }
 
 export default function TopBar({
@@ -30,6 +31,7 @@ export default function TopBar({
   onTenantChange,
   currentUser,
   onLogout,
+  isAdmin = false,
 }: TopBarProps) {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showTenantDropdown, setShowTenantDropdown] = useState(false);
@@ -118,110 +120,124 @@ export default function TopBar({
           {title}
         </h1>
 
-        {/* Multi-Tenant Switcher Capsule Dropdown */}
-        <div className="relative" ref={tenantRef}>
-          <button
-            onClick={() => setShowTenantDropdown(!showTenantDropdown)}
-            className="flex items-center gap-2.5 px-3 py-1.5 bg-white hover:bg-neutral-50 rounded-full border border-neutral-200/80 shadow-[0_1px_3px_rgba(0,0,0,0.06)] text-xs font-semibold text-neutral-800 transition-all cursor-pointer group"
-            title="Cambiar rubro / cuenta de negocio"
-          >
+        {/* Multi-Tenant Switcher (Solo ADMIN) o Identidad Fija del Negocio (CLIENTE) */}
+        {isAdmin ? (
+          <div className="relative" ref={tenantRef}>
+            <button
+              onClick={() => setShowTenantDropdown(!showTenantDropdown)}
+              className="flex items-center gap-2.5 px-3 py-1.5 bg-white hover:bg-neutral-50 rounded-full border border-neutral-200/80 shadow-[0_1px_3px_rgba(0,0,0,0.06)] text-xs font-semibold text-neutral-800 transition-all cursor-pointer group"
+              title="Cambiar negocio inspeccionado (Modo Administrador)"
+            >
+              <div className="w-6 h-6 rounded-full bg-neutral-100 flex items-center justify-center shrink-0">
+                {getTenantIcon(currentTenant.industry)}
+              </div>
+              <div className="flex flex-col items-start text-left">
+                <span className="font-bold text-neutral-900 leading-tight flex items-center gap-1.5">
+                  {currentTenant.name}
+                </span>
+                <span className="text-[9px] font-semibold text-neutral-400 uppercase tracking-wider">
+                  {getIndustryBadge(currentTenant.industry)}
+                </span>
+              </div>
+              <ChevronDown className={`w-3.5 h-3.5 text-neutral-400 group-hover:text-neutral-700 transition-transform ${showTenantDropdown ? "rotate-180" : ""}`} />
+            </button>
+
+            {showTenantDropdown && (
+              <div className="absolute left-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-neutral-200/90 p-3.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-neutral-100">
+                  <div>
+                    <span className="text-xs font-bold text-neutral-900 block">Negocios Registrados (Vista Admin)</span>
+                    <span className="text-[10px] text-neutral-500">Selecciona qué empresa inspeccionar en los paneles</span>
+                  </div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
+                    {activeTenantsList.length} Negocios
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  {activeTenantsList.map((t) => {
+                    const isSelected = t.id === currentTenant.id;
+                    return (
+                      <button
+                        key={t.id}
+                        onClick={() => {
+                          if (onTenantChange) onTenantChange(t.id);
+                          setShowTenantDropdown(false);
+                        }}
+                        className={`w-full text-left p-3 rounded-xl transition-all flex items-center justify-between cursor-pointer ${
+                          isSelected
+                            ? "bg-neutral-900 text-white shadow-sm"
+                            : "hover:bg-neutral-100/80 text-neutral-800"
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                              isSelected ? "bg-white/10" : "bg-neutral-100"
+                            }`}
+                          >
+                            {getTenantIcon(t.industry)}
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold leading-snug">{t.name}</span>
+                              <span
+                                className={`text-[9px] font-semibold px-2 py-0.5 rounded-full ${
+                                  isSelected
+                                    ? "bg-white/20 text-white"
+                                    : "bg-neutral-200/70 text-neutral-600"
+                                }`}
+                              >
+                                {getIndustryBadge(t.industry)}
+                              </span>
+                            </div>
+                            <p
+                              className={`text-[11px] mt-0.5 leading-tight ${
+                                isSelected ? "text-neutral-300" : "text-neutral-500"
+                              }`}
+                            >
+                              {t.description}
+                            </p>
+                            <span
+                              className={`text-[10px] font-mono mt-1 block ${
+                                isSelected ? "text-neutral-300" : "text-neutral-400"
+                              }`}
+                            >
+                              Presupuesto Base: S/. {t.default_budget.toLocaleString("es-PE")}
+                            </span>
+                          </div>
+                        </div>
+                        {isSelected && (
+                          <Check className="w-4 h-4 text-emerald-400 shrink-0 ml-2" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-3 pt-2.5 border-t border-neutral-100 flex items-center justify-between text-[11px] text-neutral-500">
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    Modo Super Admin Activo
+                  </span>
+                  <span className="font-semibold text-neutral-700">Multi-Empresa SaaS</span>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center gap-2.5 px-3.5 py-1.5 bg-white rounded-full border border-neutral-200/80 shadow-[0_1px_3px_rgba(0,0,0,0.04)] text-xs font-semibold text-neutral-800">
             <div className="w-6 h-6 rounded-full bg-neutral-100 flex items-center justify-center shrink-0">
               {getTenantIcon(currentTenant.industry)}
             </div>
             <div className="flex flex-col items-start text-left">
-              <span className="font-bold text-neutral-900 leading-tight flex items-center gap-1.5">
-                {currentTenant.name}
-              </span>
+              <span className="font-bold text-neutral-900 leading-tight">{currentTenant.name}</span>
               <span className="text-[9px] font-semibold text-neutral-400 uppercase tracking-wider">
                 {getIndustryBadge(currentTenant.industry)}
               </span>
             </div>
-            <ChevronDown className={`w-3.5 h-3.5 text-neutral-400 group-hover:text-neutral-700 transition-transform ${showTenantDropdown ? "rotate-180" : ""}`} />
-          </button>
-
-          {showTenantDropdown && (
-            <div className="absolute left-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-neutral-200/90 p-3.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-              <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-neutral-100">
-                <div>
-                  <span className="text-xs font-bold text-neutral-900 block">Cuentas por Rubro (Multi-Tenant)</span>
-                  <span className="text-[10px] text-neutral-500">Misma plataforma IA, catálogos e inventario 100% aislados</span>
-                </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
-                  {activeTenantsList.length} Rubros
-                </span>
-              </div>
-
-              <div className="space-y-1.5">
-                {activeTenantsList.map((t) => {
-                  const isSelected = t.id === currentTenant.id;
-                  return (
-                    <button
-                      key={t.id}
-                      onClick={() => {
-                        if (onTenantChange) onTenantChange(t.id);
-                        setShowTenantDropdown(false);
-                      }}
-                      className={`w-full text-left p-3 rounded-xl transition-all flex items-center justify-between cursor-pointer ${
-                        isSelected
-                          ? "bg-neutral-900 text-white shadow-sm"
-                          : "hover:bg-neutral-100/80 text-neutral-800"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                            isSelected ? "bg-white/10" : "bg-neutral-100"
-                          }`}
-                        >
-                          {getTenantIcon(t.industry)}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold leading-snug">{t.name}</span>
-                            <span
-                              className={`text-[9px] font-semibold px-2 py-0.5 rounded-full ${
-                                isSelected
-                                  ? "bg-white/20 text-white"
-                                  : "bg-neutral-200/70 text-neutral-600"
-                              }`}
-                            >
-                              {getIndustryBadge(t.industry)}
-                            </span>
-                          </div>
-                          <p
-                            className={`text-[11px] mt-0.5 leading-tight ${
-                              isSelected ? "text-neutral-300" : "text-neutral-500"
-                            }`}
-                          >
-                            {t.description}
-                          </p>
-                          <span
-                            className={`text-[10px] font-mono mt-1 block ${
-                              isSelected ? "text-neutral-300" : "text-neutral-400"
-                            }`}
-                          >
-                            Presupuesto Base: S/. {t.default_budget.toLocaleString("es-PE")}
-                          </span>
-                        </div>
-                      </div>
-                      {isSelected && (
-                        <Check className="w-4 h-4 text-emerald-400 shrink-0 ml-2" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="mt-3 pt-2.5 border-t border-neutral-100 flex items-center justify-between text-[11px] text-neutral-500">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  Motor IA LightGBM + OR-Tools Activo
-                </span>
-                <span className="font-semibold text-neutral-700">Multi-Empresa SaaS</span>
-              </div>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Right Controls matching mockup */}
