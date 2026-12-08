@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
@@ -8,9 +8,15 @@ const jakarta = Plus_Jakarta_Sans({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export const metadata: Metadata = {
-  title: "OptiStock AI | Plataforma de Aprovisionamiento Autónomo",
-  description: "Sistema inteligente de predicción de demanda con Machine Learning y optimización presupuestal para retail.",
+  title: "OptiStock | Gestión de Aprovisionamiento e Inventario",
+  description: "Plataforma de reposición de inventario, pronóstico de demanda y gestión de órdenes de compra.",
 };
 
 export default function RootLayout({

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import {
   Calendar,
   DollarSign,
-  Sparkles,
+  Calculator,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -127,19 +127,19 @@ export default function ClientOrderGeneratorView({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div>
-          <h2 className="text-xl font-bold tracking-tight text-neutral-900">
-            Generar Orden de Compra Inteligente
+          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-neutral-900">
+            Generar orden de compra
           </h2>
           <p className="text-xs text-neutral-500 mt-0.5">
-            Define tu presupuesto disponible y el periodo de abastecimiento para <strong className="text-neutral-700">{tenantName}</strong>. El motor calculará las cantidades óptimas por proveedor.
+            Define tu presupuesto disponible y el periodo de abastecimiento para <strong className="text-neutral-700">{tenantName}</strong>.
           </p>
         </div>
         {proposal?.model_version && (
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200 self-start">
-            <Cpu className="w-3.5 h-3.5" />
-            <span>Algoritmo activo: {proposal.model_version}</span>
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-neutral-600 bg-white px-3 py-1 rounded-full border border-neutral-200 self-start">
+            <Cpu className="w-3.5 h-3.5 text-neutral-400" aria-hidden="true" />
+            <span>Modelo: {proposal.model_version}</span>
           </div>
         )}
       </div>
@@ -327,13 +327,13 @@ export default function ClientOrderGeneratorView({
           >
             {isCalculating ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
-                <span>Calculando pedido óptimo con IA...</span>
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                <span>Calculando propuesta...</span>
               </>
             ) : (
               <>
-                <Sparkles className="w-4 h-4 text-emerald-400" />
-                <span>Calcular Propuesta de Orden</span>
+                <Calculator className="w-4 h-4" aria-hidden="true" />
+                <span>Calcular propuesta de orden</span>
               </>
             )}
           </button>

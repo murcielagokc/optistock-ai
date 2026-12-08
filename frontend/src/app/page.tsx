@@ -212,16 +212,11 @@ export default function DashboardPage() {
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isPlannerOpen, setIsPlannerOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const isAdmin = currentUser?.roleType === "ADMIN";
 
-  const handleToggleMenu = () => {
-    if (typeof window !== "undefined" && window.innerWidth < 1024) {
-      setIsMobileMenuOpen((prev) => !prev);
-    } else {
-      setIsSidebarOpen((prev) => !prev);
-    }
+  const handleToggleSidebar = () => {
+    setIsSidebarOpen((prev) => !prev);
   };
 
   const handleLogin = (user: UserAccount) => {
@@ -400,8 +395,8 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen flex bg-[#ECEEF2] overflow-x-hidden">
-      {/* 1. Left Sidebar (menú hamburguesa colapsable en desktop y drawer en móvil) */}
+    <div className="min-h-screen flex bg-[#ECEEF2]">
+      {/* 1. Desktop Slim Sidebar (212px) + Mobile Native Bottom Bar */}
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -413,13 +408,11 @@ export default function DashboardPage() {
         onLogout={handleLogout}
         currentUser={currentUser}
         isOpen={isSidebarOpen}
-        onCloseDesktop={() => setIsSidebarOpen(false)}
-        isMobileOpen={isMobileMenuOpen}
-        onCloseMobile={() => setIsMobileMenuOpen(false)}
+        onToggleSidebar={handleToggleSidebar}
       />
 
-      {/* 2. Main Content Canvas (100% responsive en móvil, tablet y desktop) */}
-      <main className="flex-1 min-w-0 w-full p-4 sm:p-6 lg:p-8 overflow-y-auto max-w-[1600px] mx-auto">
+      {/* 2. Main Content Canvas (safe top notch padding + safe bottom bar padding) */}
+      <main className="flex-1 min-w-0 w-full px-4 pt-safe pb-24 sm:px-6 lg:p-8 max-w-[1600px] mx-auto">
         {/* Top Header */}
         <TopBar
           title={tabTitles[activeTab]}
@@ -433,8 +426,10 @@ export default function DashboardPage() {
           onTenantChange={handleTenantChange}
           currentUser={currentUser}
           onLogout={handleLogout}
+          onOpenHelp={() => setIsHelpOpen(true)}
           isAdmin={isAdmin}
-          onToggleMenu={handleToggleMenu}
+          isSidebarOpen={isSidebarOpen}
+          onToggleSidebar={handleToggleSidebar}
         />
 
         {/* Global Toast Alert Banner */}
@@ -453,14 +448,12 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Vista Exclusiva ADMIN: Panel MLOps, Negocios, Entrenamiento y Despliegue */}
+        {/* Vista Exclusiva ADMIN: Panel MLOps, Entrenamiento y Despliegue */}
         {activeTab === "admin_ml" && isAdmin && (
           <div className="animate-in fade-in duration-200">
             <AdminMLOpsView
-              onInspectBusiness={(tid) => {
-                setCurrentTenantId(tid);
-                setActiveTab("dashboard");
-              }}
+              period={period}
+              currentTenantId={currentTenantId}
               onModelDeployed={(versionTag) => {
                 setSuccessNotice(`Nueva versión del algoritmo "${versionTag}" activa en producción.`);
                 setTimeout(() => setSuccessNotice(null), 5000);
@@ -503,6 +496,7 @@ export default function DashboardPage() {
                 <DemandChart
                   onNavigateToAnalytics={() => setActiveTab("analytics")}
                   tenantId={currentTenantId}
+                  period={period}
                 />
               </div>
               <div className="lg:col-span-4">
@@ -548,7 +542,7 @@ export default function DashboardPage() {
         {/* Analítica & Pronóstico IA (Solo Admin) */}
         {activeTab === "analytics" && isAdmin && (
           <div className="animate-in fade-in duration-200">
-            <AnalyticsView tenantId={currentTenantId} />
+            <AnalyticsView tenantId={currentTenantId} period={period} />
           </div>
         )}
 

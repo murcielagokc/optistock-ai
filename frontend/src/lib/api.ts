@@ -272,23 +272,57 @@ export async function runProcurement(
   };
 }
 
-// 7. Curva Real vs Pronóstico LightGBM (100% Real desde Fedora PostgreSQL)
-export async function getDemandCurve(productId: number = 1, days: number = 15): Promise<any[]> {
+export interface DemandCurvePoint {
+  day: string;
+  date: string;
+  real: number;
+  lgbm: number;
+  rop: number;
+}
+
+export interface DemandCurveResponse {
+  mode: "unit" | "category" | "general";
+  tenant_id: number;
+  product_id?: number | null;
+  category?: string | null;
+  scope_label: string;
+  sku_count: number;
+  sample_count: number;
+  days: number;
+  model_used: string;
+  version_tag?: string;
+  wmape_window?: number;
+  rop_wmape_window?: number;
+  data: DemandCurvePoint[];
+}
+
+// 7. Curva Real vs Pronóstico LightGBM (Unidad / Grupo / General)
+export async function getDemandCurve(options: {
+  mode?: "unit" | "category" | "general";
+  productId?: number;
+  category?: string;
+  tenantId?: number;
+  days?: number;
+}): Promise<DemandCurveResponse | null> {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/analytics/demand-curve?product_id=${productId}&days=${days}`, {
+    const params = new URLSearchParams();
+    params.set("mode", options.mode || "unit");
+    if (options.productId) params.set("product_id", String(options.productId));
+    if (options.category) params.set("category", options.category);
+    if (options.tenantId) params.set("tenant_id", String(options.tenantId));
+    params.set("days", String(options.days || 15));
+
+    const res = await fetch(`${API_BASE_URL}/api/analytics/demand-curve?${params.toString()}`, {
       cache: "no-store",
     });
     if (res.ok) {
-      const data = await res.json();
-      if (data.data && data.data.length > 0) {
-        return data.data;
-      }
+      return await res.json();
     }
   } catch (e) {
     console.warn("API offline para curva de demanda, usando fallback");
   }
 
-  return [];
+  return null;
 }
 export async function getBacktestExperiments(): Promise<BacktestExperiment[]> {
   try {
@@ -368,6 +402,11 @@ export interface AdminBusinessSummary extends Tenant {
   critical_stock_count: number;
   suppliers_count: number;
   sales_records_count: number;
+  date_min?: string;
+  date_max?: string;
+  distinct_days?: number;
+  available_years?: number[];
+  period_sales_units?: number;
   orders_count: number;
   orders_total_amount: number;
 }
@@ -377,6 +416,8 @@ export interface AdminOverview {
   total_businesses: number;
   total_skus: number;
   total_sales_records: number;
+  period_days?: number | null;
+  period_sales_units?: number;
   active_model: any;
   ram_info: {
     version_tag: string;
@@ -392,6 +433,8 @@ export interface ModelTestResult {
   version_tag: string;
   tenant_id: number;
   eval_days: number;
+  eval_start?: string;
+  eval_end?: string;
   samples_evaluated: number;
   wmape: number;
   rmse: number;
@@ -402,9 +445,10 @@ export interface ModelTestResult {
   total_eval_ms: number;
 }
 
-export async function getAdminOverview(): Promise<AdminOverview | null> {
+export async function getAdminOverview(periodDays?: number): Promise<AdminOverview | null> {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/admin/overview`, { cache: "no-store" });
+    const query = periodDays ? `?period_days=${periodDays}` : "";
+    const res = await fetch(`${API_BASE_URL}/api/admin/overview${query}`, { cache: "no-store" });
     if (res.ok) return await res.json();
   } catch (e) {
     console.warn("Error cargando admin overview:", e);
@@ -426,10 +470,20 @@ export async function trainMLModel(payload: {
   name?: string;
   scope: string;
   architecture: string;
+  batch_size?: number;
+  split_mode?: "PERIOD_DATES" | "RELATIVE_WINDOW" | "RATIO";
+  train_start?: string;
+  train_end?: string;
+  test_start?: string;
+  test_end?: string;
+  train_window_days?: number;
+  test_window_days?: number;
+  train_ratio?: number;
   n_estimators: number;
   learning_rate: number;
   num_leaves: number;
   max_depth: number;
+  min_child_samples?: number;
   notes?: string;
   auto_deploy?: boolean;
 }) {
@@ -445,7 +499,13 @@ export async function trainMLModel(payload: {
   return data;
 }
 
-export async function testMLModel(versionId: number, tenantId: number, evalDays: number = 60): Promise<ModelTestResult> {
+export async function testMLModel(
+  versionId: number,
+  tenantId: number,
+  evalDays: number = 60,
+  startDate?: string,
+  endDate?: string
+): Promise<ModelTestResult> {
   const res = await fetch(`${API_BASE_URL}/api/ml/test`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -453,6 +513,8 @@ export async function testMLModel(versionId: number, tenantId: number, evalDays:
       version_id: versionId,
       tenant_id: tenantId,
       eval_days: evalDays,
+      start_date: startDate || undefined,
+      end_date: endDate || undefined,
     }),
   });
   const data = await res.json();

@@ -12,9 +12,11 @@ COPY backend/requirements.txt ./backend/requirements.txt
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r ./backend/requirements.txt
 
-# Copiar código del backend (incluye los modelos entrenados .joblib) y la BD SQLite embebida
+# Copiar código del backend (incluye los modelos base .joblib) y descomprimir la BD SQLite real (5 rubros)
 COPY backend ./backend
-COPY database/machnetesis.db ./database/machnetesis.db
+COPY database/machnetesis.db.gz ./database/machnetesis.db.gz
+RUN python -c "import gzip, shutil; shutil.copyfileobj(gzip.open('database/machnetesis.db.gz', 'rb'), open('database/machnetesis.db', 'wb'))" \
+    && rm -f ./database/machnetesis.db.gz
 
 ENV PYTHONPATH=/app/backend
 ENV PYTHONUNBUFFERED=1

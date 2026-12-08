@@ -29,3 +29,15 @@ frontend/tsconfig.tsbuildinfo
 npm-debug.log*
 .DS_Store
 Thumbs.db
+
+# Large local SQLite & backups (tracked via compressed machnetesis.db.gz)
+database/machnetesis.db
+database/*.bak*
+
+# Large raw/processed datasets (reproducible via data/build_real_datasets.py)
+data/raw/
+data/processed_real/
+data/splits/
+
+# Local ad-hoc trained model artifacts (base official models remain tracked)
+backend/app/ml/models/lgbm_v*.joblib

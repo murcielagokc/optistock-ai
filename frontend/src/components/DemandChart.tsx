@@ -15,6 +15,7 @@ import {
 interface DemandChartProps {
   onNavigateToAnalytics?: () => void;
   tenantId?: number;
+  period?: "Día" | "Semana" | "Mes" | "Año";
 }
 
 const supermarketCategories = [
@@ -51,16 +52,35 @@ const monthlyData = [
   { label: "Jun", demanda: 3200, fill: "#27272A" },
 ];
 
-export default function DemandChart({ onNavigateToAnalytics, tenantId = 1 }: DemandChartProps) {
+export default function DemandChart({ onNavigateToAnalytics, tenantId = 1, period = "Mes" }: DemandChartProps) {
   const [viewMode, setViewMode] = useState<"category" | "monthly">("category");
 
+  const periodScale = period === "Día" ? 0.14 : period === "Semana" ? 1 : period === "Mes" ? 4.2 : 50;
+  const periodDesc =
+    period === "Día"
+      ? "ciclo diario"
+      : period === "Semana"
+        ? "ciclo semanal"
+        : period === "Mes"
+          ? "ciclo mensual"
+          : "proyección anual";
+
   const getCategoryData = () => {
-    if (tenantId === 2) return pharmacyCategories;
-    if (tenantId === 3) return hardwareCategories;
-    return supermarketCategories;
+    const base =
+      tenantId === 2 ? pharmacyCategories : tenantId === 3 ? hardwareCategories : supermarketCategories;
+    return base.map((item) => ({
+      ...item,
+      demanda: Math.round(item.demanda * periodScale),
+    }));
   };
 
-  const activeData = viewMode === "category" ? getCategoryData() : monthlyData;
+  const activeData =
+    viewMode === "category"
+      ? getCategoryData()
+      : monthlyData.map((item) => ({
+        ...item,
+        demanda: Math.round(item.demanda * (period === "Año" ? 12 : period === "Mes" ? 1 : period === "Semana" ? 0.25 : 0.04)),
+      }));
 
   return (
     <div className="bg-white rounded-[24px] p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col justify-between h-[340px]">
@@ -69,13 +89,13 @@ export default function DemandChart({ onNavigateToAnalytics, tenantId = 1 }: Dem
         <div>
           <h2 className="text-base font-bold text-neutral-900 tracking-tight">
             {viewMode === "category"
-              ? "Demanda Proyectada por Categoría"
-              : "Demanda Histórica & Proyectada (Mensual)"}
+              ? `Demanda Proyectada por Categoría (${period})`
+              : `Demanda Histórica & Proyectada (${period})`}
           </h2>
           <p className="text-[11px] text-neutral-400">
             {viewMode === "category"
-              ? "Inferencia LightGBM sobre ciclo semanal (unidades)"
-              : "Comportamiento estacional y picos de consumo"}
+              ? `Inferencia LightGBM sobre ${periodDesc} (unidades)`
+              : `Comportamiento estacional escalado a ${periodDesc}`}
           </p>
         </div>
 
@@ -84,17 +104,15 @@ export default function DemandChart({ onNavigateToAnalytics, tenantId = 1 }: Dem
           <div className="flex items-center bg-neutral-100 p-0.5 rounded-full text-[10px] font-semibold text-neutral-600">
             <button
               onClick={() => setViewMode("category")}
-              className={`px-2.5 py-1 rounded-full transition-all ${
-                viewMode === "category" ? "bg-white text-neutral-900 shadow-xs" : "hover:text-neutral-900"
-              }`}
+              className={`px-2.5 py-1 rounded-full transition-all ${viewMode === "category" ? "bg-white text-neutral-900 shadow-xs" : "hover:text-neutral-900"
+                }`}
             >
               Categorías
             </button>
             <button
               onClick={() => setViewMode("monthly")}
-              className={`px-2.5 py-1 rounded-full transition-all ${
-                viewMode === "monthly" ? "bg-white text-neutral-900 shadow-xs" : "hover:text-neutral-900"
-              }`}
+              className={`px-2.5 py-1 rounded-full transition-all ${viewMode === "monthly" ? "bg-white text-neutral-900 shadow-xs" : "hover:text-neutral-900"
+                }`}
             >
               Mensual
             </button>

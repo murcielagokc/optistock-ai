@@ -1,4 +1,6 @@
 import os
+import gzip
+import shutil
 import time
 import sqlite3
 from typing import Dict, Any, List, Optional
@@ -20,6 +22,11 @@ except ImportError:
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEFAULT_SQLITE_PATH = os.environ.get("SQLITE_PATH") or os.path.join(BASE_DIR, "database", "machnetesis.db")
+
+if not os.path.exists(DEFAULT_SQLITE_PATH) and os.path.exists(DEFAULT_SQLITE_PATH + ".gz"):
+    os.makedirs(os.path.dirname(DEFAULT_SQLITE_PATH), exist_ok=True)
+    with gzip.open(DEFAULT_SQLITE_PATH + ".gz", "rb") as f_in, open(DEFAULT_SQLITE_PATH, "wb") as f_out:
+        shutil.copyfileobj(f_in, f_out)
 
 def serialize_row(row: Dict[str, Any]) -> Dict[str, Any]:
     """Convierte tipos no serializables de PostgreSQL (Decimal, date, datetime) a tipos nativos de Python/JSON."""

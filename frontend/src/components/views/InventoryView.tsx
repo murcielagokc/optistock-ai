@@ -201,9 +201,82 @@ export default function InventoryView({ searchQuery = "", tenantId = 1 }: Invent
         </div>
       </div>
 
-      {/* Products Table Card */}
-      <div className="bg-white rounded-[24px] p-4 sm:p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
-        <div className="overflow-x-auto -mx-1 px-1">
+      {/* Mobile Stacked Cards (< md) */}
+      <div className="md:hidden space-y-2.5">
+        {filteredProducts.length === 0 ? (
+          <div className="bg-white rounded-2xl p-6 text-center text-xs text-neutral-400 border border-neutral-200/60">
+            No se encontraron productos con ese criterio.
+          </div>
+        ) : (
+          filteredProducts.map((p) => {
+            const isCritical = p.current_stock < 15;
+            const isWarning = p.current_stock >= 15 && p.current_stock <= 30;
+            return (
+              <div
+                key={p.id}
+                className="bg-white rounded-2xl p-4 border border-neutral-200/70 shadow-2xs space-y-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="font-mono text-[10px] font-bold text-neutral-500 block">{p.sku}</span>
+                    <h3 className="text-sm font-bold text-neutral-900 leading-snug">{p.name}</h3>
+                    <span className="text-[11px] text-neutral-500">{p.category}</span>
+                  </div>
+                  <span
+                    className={`shrink-0 inline-flex items-center gap-1 font-bold px-2.5 py-1 rounded-full text-[11px] ${
+                      isCritical
+                        ? "bg-rose-100 text-rose-800"
+                        : isWarning
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-emerald-100 text-emerald-800"
+                    }`}
+                  >
+                    {isCritical && <AlertTriangle className="w-3 h-3 text-rose-600" aria-hidden="true" />}
+                    {p.current_stock} u.
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-neutral-100 text-[11px]">
+                  <div>
+                    <span className="text-neutral-400 block text-[10px]">Costo</span>
+                    <span className="font-semibold text-neutral-800">S/. {p.unit_cost.toFixed(2)}</span>
+                  </div>
+                  <div>
+                    <span className="text-neutral-400 block text-[10px]">Venta</span>
+                    <span className="font-semibold text-neutral-800">S/. {p.selling_price.toFixed(2)}</span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-neutral-400 block text-[10px]">MOQ</span>
+                    <span className="font-semibold text-neutral-800">{p.moq} u.</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <span className="text-[11px] text-neutral-500 truncate">
+                    {p.supplier_name || "Proveedor asignado"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSku(p)}
+                    className="px-3 py-1.5 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-800 font-semibold text-[11px] shrink-0 cursor-pointer"
+                  >
+                    Ajustar stock
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop Products Table Card (md+) */}
+      <div className="hidden md:block bg-white rounded-[24px] p-5 sm:p-6 border border-neutral-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Tabla de inventario de productos"
+          className="overflow-x-auto -mx-1 px-1"
+        >
           <table className="w-full min-w-[740px] text-left text-xs">
             <thead>
               <tr className="border-b border-neutral-100 text-[11px] font-semibold text-neutral-400">

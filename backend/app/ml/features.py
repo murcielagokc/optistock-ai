@@ -44,12 +44,13 @@ def build_features(df_sales: pd.DataFrame, df_products: pd.DataFrame = None) -> 
     df["lag_14"] = grouped.shift(14)
     df["lag_28"] = grouped.shift(28)
 
-    # 4. Variables de Tendencia y Volatilidad (Rolling Windows)
-    # Medias móviles excluyendo el día actual (shift 1) para evitar fuga de información
-    df["rolling_mean_7"] = grouped.shift(1).rolling(window=7, min_periods=3).mean().reset_index(0, drop=True)
-    df["rolling_std_7"] = grouped.shift(1).rolling(window=7, min_periods=3).std().reset_index(0, drop=True)
-    df["rolling_mean_30"] = grouped.shift(1).rolling(window=30, min_periods=7).mean().reset_index(0, drop=True)
-    df["rolling_std_30"] = grouped.shift(1).rolling(window=30, min_periods=7).std().reset_index(0, drop=True)
+    # 4. Variables de Tendencia y Volatilidad (Rolling Windows estrictas por producto)
+    # Medias móviles excluyendo el día actual (usando lag_1) para evitar fuga de información y cruce entre SKUs
+    grouped_lag1 = df.groupby("product_id")["lag_1"]
+    df["rolling_mean_7"] = grouped_lag1.rolling(window=7, min_periods=3).mean().reset_index(level=0, drop=True)
+    df["rolling_std_7"] = grouped_lag1.rolling(window=7, min_periods=3).std().reset_index(level=0, drop=True)
+    df["rolling_mean_30"] = grouped_lag1.rolling(window=30, min_periods=7).mean().reset_index(level=0, drop=True)
+    df["rolling_std_30"] = grouped_lag1.rolling(window=30, min_periods=7).std().reset_index(level=0, drop=True)
 
     # Rellenar NaNs iniciales por rezagos largos
     df["rolling_mean_7"] = df["rolling_mean_7"].fillna(df["lag_1"]).fillna(df["quantity_sold"])

@@ -26,6 +26,7 @@ from app.db import (
 )
 from app.core.forecast import calculate_demand_forecast, _get_ml_model, get_active_model_info
 from app.core.optimizer import solve_procurement_milp
+from app.ml.features import build_features
 from app.ml.registry import (
     list_model_versions,
     train_new_model_version,
@@ -33,6 +34,7 @@ from app.ml.registry import (
     evaluate_model_version,
     get_admin_overview,
     sync_active_model_from_registry,
+    predict_hierarchical_df,
 )
 
 KEEP_ALIVE_INTERVAL = int(os.environ.get("KEEP_ALIVE_INTERVAL_SECONDS", "300"))
@@ -132,11 +134,21 @@ class OrderStatusUpdate(BaseModel):
 class TrainModelRequest(BaseModel):
     name: Optional[str] = None
     scope: str = "ALL"
-    architecture: str = "HIERARCHICAL_MULTI_LEVEL"
-    n_estimators: int = 160
+    architecture: str = "BATCH_50_HIERARCHICAL"
+    batch_size: int = 50
+    split_mode: str = "PERIOD_DATES"  # PERIOD_DATES | RELATIVE_WINDOW | RATIO
+    train_start: Optional[str] = None
+    train_end: Optional[str] = None
+    test_start: Optional[str] = None
+    test_end: Optional[str] = None
+    train_window_days: Optional[int] = None
+    test_window_days: Optional[int] = None
+    train_ratio: float = 0.80
+    n_estimators: int = 300
     learning_rate: float = 0.05
-    num_leaves: int = 24
-    max_depth: int = 6
+    num_leaves: int = 48
+    max_depth: int = 8
+    min_child_samples: int = 25
     notes: Optional[str] = None
     auto_deploy: bool = False
 
@@ -144,6 +156,8 @@ class TestModelRequest(BaseModel):
     version_id: int
     tenant_id: int = 1
     eval_days: int = 60
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
 
 @app.api_route("/", methods=["GET", "HEAD"])
 def root():
@@ -220,112 +234,182 @@ def list_experiments():
     experiments = get_all_experiments()
     return {"total": len(experiments), "experiments": experiments}
 
-# 6.1. Curva Real vs Pronóstico LightGBM (100% Real desde PostgreSQL Fedora)
+# 6.1. Curva Real vs Pronóstico LightGBM (soporta Por Unidad / Por Grupo / General)
 @app.get("/api/analytics/demand-curve")
-def get_demand_curve(product_id: int = 1, start_date: str = "2015-01-01", days: int = 15):
-    conn, engine = get_connection()
-    cur = conn.cursor()
-    placeholder = "%s" if engine == "postgres" else "?"
+def get_demand_curve(
+    mode: str = Query("unit"),
+    product_id: Optional[int] = Query(None),
+    category: Optional[str] = Query(None),
+    tenant_id: int = Query(1),
+    days: int = Query(15, ge=3, le=180),
+):
+    mode_clean = (mode or "unit").strip().lower()
+    if mode_clean not in ("unit", "category", "general"):
+        mode_clean = "unit"
 
-    cur.execute(f"""
-        SELECT sale_date, quantity_sold, is_holiday, is_promotion
+    products = get_all_products(tenant_id=tenant_id)
+    if not products:
+        return {"mode": mode_clean, "data": [], "sample_count": 0}
+
+    df_products = pd.DataFrame(products)
+    target_pids: List[int] = []
+    scope_label = ""
+    resolved_pid: Optional[int] = None
+    resolved_cat: Optional[str] = None
+
+    if mode_clean == "unit":
+        matched = next((p for p in products if p["id"] == product_id), None) if product_id else products[0]
+        if matched is None:
+            matched = products[0]
+        resolved_pid = int(matched["id"])
+        resolved_cat = str(matched.get("category") or "")
+        target_pids = [resolved_pid]
+        scope_label = f"{matched['sku']}: {matched['name']} ({resolved_cat})"
+    elif mode_clean == "category":
+        cats = sorted({str(p.get("category") or "") for p in products if p.get("category")})
+        resolved_cat = category if (category and category in cats) else (cats[0] if cats else "")
+        cat_prods = [p for p in products if str(p.get("category") or "") == resolved_cat]
+        target_pids = [int(p["id"]) for p in cat_prods]
+        scope_label = f"Grupo {resolved_cat} ({len(target_pids)} SKUs)"
+    else:
+        target_pids = [int(p["id"]) for p in products]
+        scope_label = f"General del negocio ({len(target_pids)} SKUs)"
+
+    if not target_pids:
+        return {"mode": mode_clean, "scope_label": scope_label, "data": [], "sample_count": 0}
+
+    conn, engine = get_connection()
+    ph = "%s" if engine == "postgres" else "?"
+    pids_placeholders = ", ".join([ph] * len(target_pids))
+
+    # Traer las últimas (days + 35) fechas disponibles para calcular lags reales (lag_28, rolling_30)
+    lookback_dates = min(365, int(days) + 35)
+    cur = conn.cursor()
+    cur.execute(
+        f"""
+        SELECT DISTINCT sale_date
         FROM sales_history
-        WHERE product_id = {placeholder} AND sale_date >= {placeholder}
-        ORDER BY sale_date ASC
-        LIMIT {placeholder}
-    """, (product_id, start_date, days))
-    rows = cur.fetchall()
+        WHERE product_id IN ({pids_placeholders})
+        ORDER BY sale_date DESC
+        LIMIT {ph}
+        """,
+        tuple(target_pids) + (lookback_dates,),
+    )
+    date_rows = cur.fetchall()
+    if not date_rows:
+        conn.close()
+        return {"mode": mode_clean, "scope_label": scope_label, "data": [], "sample_count": 0}
+
+    dates_asc = sorted(
+        (r["sale_date"] if isinstance(r, dict) else r[0]) for r in date_rows
+    )
+    min_date = dates_asc[0]
+    display_dates = set(dates_asc[-min(int(days), len(dates_asc)):])
+
+    query = f"""
+        SELECT product_id, sale_date, quantity_sold, is_holiday, is_promotion
+        FROM sales_history
+        WHERE product_id IN ({pids_placeholders}) AND sale_date >= {ph}
+        ORDER BY product_id, sale_date ASC
+    """
+    df_sales = pd.read_sql_query(query, conn, params=tuple(target_pids) + (min_date,))
     conn.close()
 
-    if not rows:
-        return {"data": []}
+    if df_sales.empty:
+        return {"mode": mode_clean, "scope_label": scope_label, "data": [], "sample_count": 0}
 
-    sales_values = [r["quantity_sold"] if engine == "postgres" else r[1] for r in rows]
-    avg_sales = float(np.mean(sales_values)) if sales_values else 20.0
-    rop_baseline = round(avg_sales * 0.75, 1)
+    df_feat = build_features(df_sales, df_products)
+    df_feat["sale_date_key"] = pd.to_datetime(df_feat["sale_date"]).dt.strftime("%Y-%m-%d")
+    display_keys = {pd.to_datetime(d).strftime("%Y-%m-%d") for d in display_dates}
+    df_window = df_feat[df_feat["sale_date_key"].isin(display_keys)].copy()
+
+    if df_window.empty:
+        return {"mode": mode_clean, "scope_label": scope_label, "data": [], "sample_count": 0}
 
     ml_data = _get_ml_model()
-    is_hierarchical = ml_data.get("is_hierarchical", False) if ml_data else False
+    active_info = get_active_model_info()
+    active_ver = active_info.get("version_tag", "v2.0-hierarchical")
 
-    if is_hierarchical and product_id in ml_data.get("sku_models", {}):
-        model = ml_data["sku_models"][product_id]
-        feature_cols = ml_data["feature_cols_sku"]
-        model_name = f"LightGBM Unitario (SKU-{product_id:04d})"
+    if ml_data:
+        df_window["pred_lgbm"] = predict_hierarchical_df(df_window, ml_data)
+        has_sku = bool(ml_data.get("sku_models"))
+        has_cat = bool(ml_data.get("category_models"))
+        if mode_clean == "unit":
+            if has_sku and resolved_pid in ml_data.get("sku_models", {}):
+                model_name = f"LightGBM Unitario ({active_ver})"
+            elif has_cat and resolved_cat in ml_data.get("category_models", {}):
+                model_name = f"LightGBM Bloque {resolved_cat} ({active_ver})"
+            else:
+                model_name = f"LightGBM Global ({active_ver})"
+        elif mode_clean == "category":
+            model_name = f"Agregado Jerárquico por Grupo ({active_ver})"
+        else:
+            model_name = f"Agregado Jerárquico General ({active_ver})"
     else:
-        model = ml_data.get("global_model", ml_data.get("model")) if ml_data else None
-        feature_cols = ml_data.get("feature_cols_global", ml_data.get("feature_cols", [])) if ml_data else []
-        model_name = "LightGBM Global Regressor"
+        df_window["pred_lgbm"] = df_window["rolling_mean_7"].to_numpy(dtype=np.float64)
+        model_name = "Baseline Estadístico"
+
+    # Baseline ROP estático (promedio histórico 30d por SKU, constante sobre la ventana)
+    rop_per_sku = df_window.groupby("product_id")["rolling_mean_30"].mean().to_dict()
+    df_window["pred_rop"] = df_window["product_id"].map(rop_per_sku).fillna(0.0)
+
+    # Agregar por fecha para los 3 modos (1 SKU o suma del grupo / negocio)
+    grouped = (
+        df_window.groupby("sale_date_key", as_index=False)
+        .agg(
+            real=("quantity_sold", "sum"),
+            lgbm=("pred_lgbm", "sum"),
+            rop=("pred_rop", "sum"),
+            is_holiday=("is_holiday", "max"),
+            is_promotion=("is_promotion", "max"),
+        )
+        .sort_values("sale_date_key")
+        .reset_index(drop=True)
+    )
+
+    y_real_arr = grouped["real"].to_numpy(dtype=np.float64)
+    y_lgbm_arr = grouped["lgbm"].to_numpy(dtype=np.float64)
+    y_rop_arr = grouped["rop"].to_numpy(dtype=np.float64)
+
+    wmape_win = float(np.sum(np.abs(y_real_arr - y_lgbm_arr)) / max(1.0, float(np.sum(y_real_arr)))) * 100.0
+    rop_wmape_win = float(np.sum(np.abs(y_real_arr - y_rop_arr)) / max(1.0, float(np.sum(y_real_arr)))) * 100.0
 
     points = []
-    feature_rows = []
-    parsed_meta = []
+    show_short_date = len(grouped) > 20
+    for idx, row in grouped.iterrows():
+        dt_str = str(row["sale_date_key"])
+        mm_dd = dt_str[5:]
+        if show_short_date:
+            day_label = mm_dd
+        else:
+            day_label = f"Día {idx + 1}"
+            if int(row["is_holiday"]) == 1:
+                day_label += " (Fer.)"
+            elif int(row["is_promotion"]) == 1:
+                day_label += " (Quinc.)"
 
-    for idx, r in enumerate(rows):
-        dt = r["sale_date"] if engine == "postgres" else r[0]
-        qty = r["quantity_sold"] if engine == "postgres" else r[1]
-        is_hol = r["is_holiday"] if engine == "postgres" else r[2]
-        is_prom = r["is_promotion"] if engine == "postgres" else r[3]
-
-        dt_obj = dt
-        if isinstance(dt, str):
-            try:
-                dt_obj = datetime.strptime(dt[:10], "%Y-%m-%d")
-            except Exception:
-                dt_obj = None
-
-        dow = dt_obj.weekday() if hasattr(dt_obj, "weekday") else (idx % 7)
-        dom = dt_obj.day if hasattr(dt_obj, "day") else (idx + 1)
-        month = dt_obj.month if hasattr(dt_obj, "month") else 1
-
-        day_label = f"Día {idx + 1}"
-        if is_hol:
-            day_label += " (Feriado)"
-        elif is_prom:
-            day_label += " (Quincena)"
-
-        parsed_meta.append((day_label, dt.isoformat() if hasattr(dt, "isoformat") else str(dt), int(qty)))
-
-        if model:
-            feat_dict = {
-                "product_id": product_id,
-                "day_of_week": dow,
-                "day_of_month": dom,
-                "month": month,
-                "is_weekend": 1 if dow in (5, 6) else 0,
-                "is_holiday": 1 if is_hol else 0,
-                "is_promotion": 1 if is_prom else 0,
-                "lag_1": float(qty) * 0.96,
-                "lag_7": float(qty) * 0.98,
-                "lag_14": float(qty) * 1.01,
-                "lag_28": float(qty) * 0.99,
-                "rolling_mean_7": avg_sales,
-                "rolling_std_7": 3.8,
-                "rolling_mean_30": avg_sales,
-                "rolling_std_30": 4.5
-            }
-            feature_rows.append([float(feat_dict[col]) for col in feature_cols])
-
-    preds = None
-    if model and feature_rows:
-        X_np = np.array(feature_rows, dtype=np.float64)
-        booster = model.booster_ if hasattr(model, "booster_") else model
-        preds = booster.predict(X_np, num_threads=1) if hasattr(model, "booster_") else model.predict(X_np)
-
-    for idx, (day_label, dt_str, qty_int) in enumerate(parsed_meta):
-        pred_val = round(float(preds[idx]), 1) if preds is not None else float(qty_int)
         points.append({
             "day": day_label,
             "date": dt_str,
-            "real": qty_int,
-            "lgbm": max(0.0, pred_val),
-            "rop": rop_baseline
+            "real": int(round(float(row["real"]))),
+            "lgbm": round(max(0.0, float(row["lgbm"])), 1),
+            "rop": round(max(0.0, float(row["rop"])), 1),
         })
 
     return {
-        "product_id": product_id,
+        "mode": mode_clean,
+        "tenant_id": tenant_id,
+        "product_id": resolved_pid,
+        "category": resolved_cat,
+        "scope_label": scope_label,
+        "sku_count": len(target_pids),
         "sample_count": len(points),
+        "days": len(points),
         "model_used": model_name,
-        "data": points
+        "version_tag": active_ver,
+        "wmape_window": round(wmape_win, 2),
+        "rop_wmape_window": round(rop_wmape_win, 2),
+        "data": points,
     }
 
 # 7. Ejecutar Corrida de Aprovisionamiento Autónomo (Inferencia IA + Solver MILP)
@@ -439,9 +523,9 @@ def trigger_procurement_run(req: ProcurementRunRequest):
 # =====================================================================
 
 @app.get("/api/admin/overview")
-def admin_overview():
+def admin_overview(period_days: Optional[int] = Query(None)):
     """Vista consolidada de todos los negocios y estado del modelo desplegado (Solo Admin)."""
-    return get_admin_overview()
+    return get_admin_overview(period_days=period_days)
 
 
 @app.get("/api/ml/versions")
@@ -457,16 +541,26 @@ def ml_list_versions():
 
 @app.post("/api/ml/train")
 def ml_train_version(req: TrainModelRequest):
-    """Entrena una nueva versión de LightGBM en vivo con división temporal 80/20 y la registra."""
+    """Entrena una nueva versión de LightGBM por periodo temporal o ventana móvil y compara contra el periodo subsiguiente."""
     try:
         res = train_new_model_version(
             name=req.name,
             scope=req.scope,
             architecture=req.architecture,
+            batch_size=req.batch_size,
+            split_mode=req.split_mode,
+            train_start=req.train_start,
+            train_end=req.train_end,
+            test_start=req.test_start,
+            test_end=req.test_end,
+            train_window_days=req.train_window_days,
+            test_window_days=req.test_window_days,
+            train_ratio=req.train_ratio,
             n_estimators=req.n_estimators,
             learning_rate=req.learning_rate,
             num_leaves=req.num_leaves,
             max_depth=req.max_depth,
+            min_child_samples=req.min_child_samples,
             notes=req.notes,
             auto_deploy=req.auto_deploy,
         )
@@ -477,12 +571,14 @@ def ml_train_version(req: TrainModelRequest):
 
 @app.post("/api/ml/test")
 def ml_test_version(req: TestModelRequest):
-    """Ejecuta una prueba de evaluación (backtest) de una versión del algoritmo sobre un negocio específico."""
+    """Ejecuta una prueba de evaluación (backtest) sobre los últimos N días o un periodo subsiguiente exacto."""
     try:
         return evaluate_model_version(
             version_id=req.version_id,
             tenant_id=req.tenant_id,
             eval_days=req.eval_days,
+            start_date=req.start_date,
+            end_date=req.end_date,
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc))
